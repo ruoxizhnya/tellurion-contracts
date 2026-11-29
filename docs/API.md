@@ -221,7 +221,7 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 > **迁入形状**：23 个文件（16 非测试 + 7 测试）自 core 拷入，刻意的改动只有三类：① import 换成本仓路径（`domain/market`、`fees`）；② **删掉 5 个零引用的部署配置类型**（`Config` / `DatabaseConfig` / `RedisConfig` / `ServiceConfig` / `TushareConfig`——core 与 agent 实测 0 引用；`Config` 还带 `Password` 字段，不该进公开库；裁决见 §8 #2 与 [`adr/0002`](adr/0002-config-族的边界处置.md)）；③ 随之删掉只为它们存在、且断言恒真的 `TestConfig_Types`。
 > **等价性证据**：剥注释 + 归一化 import 后，20/23 文件与 core 完全相同；`execution_test.go` 只差 gofmt 的 import 顺序；`types.go` / `types_test.go` 只差被删的那两段（−31 / −24 行）。
 > **稳定性口径（本节）**：`frozen` = SPEC 互锁（`market.OHLCV` / `market.Fundamental`）；`stable` = 引擎 / 策略 / 风控的领域词汇（改 = MINOR，破坏 = MAJOR）；`experimental` = §8 #2 的遗留形状与跨仓数据族（core + `tellurion-data`）。core-only 的族按 §6 的功能分组标 stable，并在备注里写明「core-only，③-⑨」——两处判断都留痕。
-> **别名已删除（CT-06-ALIAS-EXIT，2026-11-11；随下一个 MINOR `v0.10.0`，尚未发版）**：`OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental` 六个根别名已从本包删除，实体仍在 `domain/market`——需要时直接 `import "github.com/ruoxizhnya/tellurion-contracts/domain/market"` 用同名类型。`FundamentalData` / `IndexConstituent` 两个根别名早前已按 CT-06-B 删除。删除前 11 仓重跑：六名经**根包别名**的真实残留为 0（core / agent 的命中经各仓自有 `pkg/domain`，data 已改 `market.Fundamental`）；证据见 §6.1 的「CT-06-ALIAS-EXIT 已执行」块。
+> **别名已删除（CT-06-ALIAS-EXIT，2026-11-11；随 MINOR `v0.10.0` 发布（2026-11-11，tag 已推 origin，7 仓已 pin））**：`OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental` 六个根别名已从本包删除，实体仍在 `domain/market`——需要时直接 `import "github.com/ruoxizhnya/tellurion-contracts/domain/market"` 用同名类型。`FundamentalData` / `IndexConstituent` 两个根别名早前已按 CT-06-B 删除。删除前 11 仓重跑：六名经**根包别名**的真实残留为 0（core / agent 的命中经各仓自有 `pkg/domain`，data 已改 `market.Fundamental`）；证据见 §6.1 的「CT-06-ALIAS-EXIT 已执行」块。
 > **方法体边界**：本包里的 `Validate` / `VersionHash` 是**纯函数行为**，随值对象迁入；判据（无 I/O、依赖受限、无跨调用持久状态、不替代服务）见 [`adr/0004`](adr/0004-值对象上的纯函数行为随类型走.md)。
 >
 > **CT-06-B（2026-11-10，补裁 #12）**：`domain/` 根包里**只有 core 一个编译使用方**的根名已物理迁回 `tellurion:pkg/domain`（core 新建该包承载，market 别名在 core 侧同形重建）。本仓本包因此只剩 ≥2 使用方的形状（当时留的 6 个 market 别名已于 2026-11-11 由 `CT-06-ALIAS-EXIT` 删除）。迁出清单：`Signal` / `Order` / `Position` / `Portfolio` / `RiskMetrics` / `TargetPosition` / `PositionSize` / `StopLossEvent` / `RiskManager` / `OrderType` 族；`BacktestParams`；因子族 `FactorKernel` / `FactorCaliber` / `FactorDefinition` / `FactorRegistration` / `FactorMiningRecord` / `FactorOutput` / `FactorCacheEntry` / `FactorReturn` / `ICEntry` / `BuiltinFactorDefinitions`；core-only 数据族 `Screen*` / `SWIndustryNode` / `RelationIndustryMember` / `SupplyChainEdge` / `IndustryVitality` / `ETFConstituent` / `FundamentalsDetailRow` / `ExecutionConfig`。**0 使用方直接删除、不在 core 重建**：`StrategyConfig`、`Sector` / `StockSector` / `StockIndustry`（11 仓重跑 0 命中）。逐名处置见 §6.1。
@@ -705,7 +705,7 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | 不迁清单 | `Bundle` / `ParseBundle` / `ForScope` + 7 个服务私有哨兵 | §4 `risk/` 表注；CT-03 ③ |
 
 > **迁移边界（如实）**：本单只交付契约形状、向量与登记。risk 侧改别名与 `tellurion-risk:docs/ARCHITECTURE.md:85`
-> 的判据订正**归 risk 仓**；core 的 `bundle → RiskPolicy` 接线归 `tellurion:SVC-CORE-RISK-RETIRE`。
+> 的判据订正**归 risk 仓**；core 的 `bundle → risk.Policy` 接线归 `tellurion:SVC-CORE-RISK-RETIRE`。
 > ⇒ **本节落地的真实消费方今天仍为零**（risk 的 F3 未接、core 全仓 `ParseBundle` 零调用点）。
 > 这是「先冻结形状、后续线」的有意取舍（与 `dataprotocol` 落库时同型）；代价是这段时间契约里多一个没人 `import` 的包。
 
@@ -756,12 +756,12 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | 组 | 代表符号 | 稳定性 | 备注 |
 |---|---|---|---|
 | 回测输入输出 | `BacktestResult`、`PortfolioValue`、`Trade`、`WalkForward*` | stable（`BacktestResult` 的**指标口径**受 SPEC 冻结节约束） | `BacktestResult` **没有也不该有 `Status`**——三值属响应层，见 `tellurion-agent:docs/TASKS.md` OBS-01-R2-A 的 core 裁决 (b)。`BacktestParams` / `RiskMetrics` 只有 core 使用，已按 CT-06-B 迁回 `tellurion:pkg/domain` |
-| 仪器域行情（已移出本包） | ~~`OHLCV`、`Stock`、`Fundamental`、`IndexDaily`、`Dividend`、`Split`~~（原 `market/` 的类型别名） | — | **CT-06-ALIAS-EXIT（2026-11-11；随下一个 MINOR `v0.10.0`，尚未发版）已删除这 6 个根别名**：实体一直在 `domain/market`，请直接 `import ".../domain/market"`。`FundamentalData` / `IndexConstituent` 根别名早前已按 CT-06-B 删除 |
+| 仪器域行情（已移出本包） | ~~`OHLCV`、`Stock`、`Fundamental`、`IndexDaily`、`Dividend`、`Split`~~（原 `market/` 的类型别名） | — | **CT-06-ALIAS-EXIT（2026-11-11；随 MINOR `v0.10.0` 发布（2026-11-11，tag 已推 origin，7 仓已 pin））已删除这 6 个根别名**：实体一直在 `domain/market`，请直接 `import ".../domain/market"`。`FundamentalData` / `IndexConstituent` 根别名早前已按 CT-06-B 删除 |
 | 时间/频率语义 | `Frequency`、`FrequencySpec`、`TimeSemantics`、`AsiaShanghai`、`Visible*`、`DailyVisibleAt` | **frozen** | PIT 红线：`tellurion:docs/SPEC.md` §「时间语义（PIT 红线）」。⚠️ 说清来源——core「冻结 schema 变更评审」点名的名单是三契约（RunSpec/ResultSpec/SignalSpec），这一行的 frozen 是**本文件按 §2 定义给的标注**，依据是它已有注册期闸门（D2）与逐源钉子（`tellurion:pkg/data/source/registry_rev05_test.go` 等把每个 connector 的 `TimeSemantics` 钉死）；改语义同样要先让那些测试红 |
 | 信号与订单 | `Direction`（4 个常量）、`MarketRegime` | stable | `Signal` / `Order` / `OrderType` 族 / `Position` / `Portfolio` / `RiskMetrics` / `TargetPosition` / `PositionSize` / `StopLossEvent` / `RiskManager` 只有 core 使用，已按 CT-06-B 迁回 `tellurion:pkg/domain` |
 | 因子族 | `FactorType` + 名册常量、`ParseFactorType`、`FactorSource*`、`FactorHypothesis`、`BuiltinFactorHypotheses` | stable（名册词表扩展 = 加名 + 定义 + 同步 SPEC） | 其余因子形状（`FactorKernel` / `FactorCaliber` / `FactorDefinition` / `FactorRegistration` / `FactorMiningRecord` / `FactorOutput` / `FactorCacheEntry` / `FactorReturn` / `ICEntry` / `BuiltinFactorDefinitions`）只有 core 使用，已按 CT-06-B 迁回 `tellurion:pkg/domain`；`BuiltinFactorHypotheses` 因 core + agent 两个使用方留本仓 |
 | 配置形状 | ~~`Config`、`ServiceConfig`、`DatabaseConfig`、`RedisConfig`、`TushareConfig`~~（**已按 §8 #2 裁决删除：零引用 + 含 `Password`**）、~~`StrategyConfig`~~（CT-06-B 删除：0 使用方）、`ExecutionConfig`（CT-06-B 迁回 core） | — | 本节已无 `*Config` 登记行；`engine/` 的 `TradingConfig` / `PriceLimitConfig` 另按「冻结面伴生名」保留（[`adr/0002`](adr/0002-config-族的边界处置.md) ③） |
-| 单使用方残留（已清零） | ~~5 个 market 别名（`OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend`）+ `Fundamental`~~ | — | **CT-06-ALIAS-EXIT（2026-11-11；随下一个 MINOR `v0.10.0`，尚未发版）已删除全部 6 个根别名**，改用 `domain/market.*`；删除前 11 仓重跑实测真实残留 0。逐名处置见 §6.1 |
+| 单使用方残留（已清零） | ~~5 个 market 别名（`OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend`）+ `Fundamental`~~ | — | **CT-06-ALIAS-EXIT（2026-11-11；随 MINOR `v0.10.0` 发布（2026-11-11，tag 已推 origin，7 仓已 pin））已删除全部 6 个根别名**，改用 `domain/market.*`；删除前 11 仓重跑实测真实残留 0。逐名处置见 §6.1 |
 
 > **公司行为族已删除（CT-06，2026-11-07）**：`CorporateAction` / `ActionType` / `CashDividend` / `BonusShare` / `CorporateActionSplit` / `RightsIssue` / `Placement` / `ActionEngine` / `ApplyResult` / `ApplyOutcome` 及构造函数共 68 个符号，连同旧名别名 `MarketDataProvider`（1 个符号），11 仓重跑均 0 使用方，已从 §4 与代码中删除。破坏性记录见 `CHANGELOG.md`。
 
@@ -784,7 +784,7 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 >
 > 破坏性记录见 `CHANGELOG.md`；core 侧调用点已同批切至 `tellurion/pkg/domain`（见 core 仓同笔 commit 与 `internal/repoguard/contract_identity_test.go` 的腿 A/C 口径）。
 >
-> **CT-06-ALIAS-EXIT 已执行（2026-11-11；随下一个 MINOR `v0.10.0`，尚未发版）**：上表 CT-06-B 块第 3 类「留本仓」的 **6 个 market 别名自本块起作废**——`OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental` 已从 `domain/` 根包删除（`market_alias_test.go` 整文件删除；`types.go` 只剩 `Direction` 族与 `MarketRegime`）。删除前置与实测：
+> **CT-06-ALIAS-EXIT 已执行（2026-11-11；随 MINOR `v0.10.0` 发布（2026-11-11，tag 已推 origin，7 仓已 pin））**：上表 CT-06-B 块第 3 类「留本仓」的 **6 个 market 别名自本块起作废**——`OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental` 已从 `domain/` 根包删除（`market_alias_test.go` 整文件删除；`types.go` 只剩 `Direction` 族与 `MarketRegime`）。删除前置与实测：
 > 1. **11 仓重跑（2026-11-11）**：六名经**根包别名**的真实编译残留 = **0**（core 188 / agent 48 / data 3 / contracts 7 个文件 import 根 `domain`，但均未使用六名）；dot-import = 0；本地再别名 = 0。字符串字面量命中（`"OHLCV"` 等，用于错误分类与测试数据）不依赖类型别名，不构成阻塞。
 > 2. **先修后删**：`tellurion-agent` 的 6 处非归档引用已于同日改指 `market.*` / core 的 `domain.Portfolio`（`tellurion-agent:a6e7d02`）；`tellurion-data` 更早已改 `market.Fundamental`。
 > 3. **护栏**：本仓 `go build ./...`、`go vet ./...`、`go test ./...` 与 `check_api_surface` / `check_surface_freeze` / `check_contract_shape` / `check_release_matrix` 全部通过（实测输出记在 `docs/TASKS.md` 的收口记录）。

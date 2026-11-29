@@ -40,7 +40,7 @@ verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节�
 
 | 包 | 职责 | 不该做什么 |
 |---|---|---|
-| `domain/` | 跨边界值对象（信号 / 订单 / 组合 / 因子名册 / 回测结果）；**不再含 `domain/market` 的别名**（6 个根别名已由 CT-06-ALIAS-EXIT（2026-11-11）删除，改用 `market.*`；未发版，见 `CHANGELOG.md` `[Unreleased]`） | 不做计算、不读配置；**部署配置形状不进来**（[`adr/0002`](adr/0002-config-族的边界处置.md)：零引用的 5 个 `*Config` 已删；ADR 里 core-only 的 2 个例外已由 CT-06-B（2026-11-10）收口——`StrategyConfig` 删除、`ExecutionConfig` 迁回 core，ADR 正文不追改） |
+| `domain/` | 跨边界值对象（信号 / 订单 / 组合 / 因子名册 / 回测结果）；**不再含 `domain/market` 的别名**（6 个根别名已由 CT-06-ALIAS-EXIT（2026-11-11）删除，改用 `market.*`；已随 `v0.10.0`（2026-11-11）发布，见 `CHANGELOG.md`） | 不做计算、不读配置；**部署配置形状不进来**（[`adr/0002`](adr/0002-config-族的边界处置.md)：零引用的 5 个 `*Config` 已删；ADR 里 core-only 的 2 个例外已由 CT-06-B（2026-11-10）收口——`StrategyConfig` 删除、`ExecutionConfig` 迁回 core，ADR 正文不追改） |
 | `domain/market/` | 行情值对象 + 频率/时间语义词表 + `Provider` 接口 | 不做计算；`OHLCV`/`Fundamental` 的字段集与 core `docs/SPEC.md` 互锁（加字段 = core 侧红），见 `docs/API.md` §4 |
 | `engine/` | 回测四契约 + 路由接口 + **三类哨兵 + abi 常量**（同一包、`package contracts`） | 不含引擎实现；不把哨兵 / abi 拆成独立包（[`adr/0003`](adr/0003-哨兵与-abi-不独立成包.md)：拆了没有调用点能少 import 一个包） |
 | `dataprotocol/` | 数据面共享协议：`UnifiedDataPoint`（七字段，含 `VisibleAt`）+ `DataType*` 取值集 + 去重坐标 | 零 I/O、零时钟（无构造器，`IngestTime` 由调用方注入）；不放聚合器 / 端口；不重复 `TimeSemantics`（住 `domain/market`）；迁移期 core / data 的副本由各自单删除（见 `docs/API.md` §5.5） |
