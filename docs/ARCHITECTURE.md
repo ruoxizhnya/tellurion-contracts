@@ -1,7 +1,7 @@
 ---
 status: active
-last-verified: 2026-11-11
-verified-by: CT-06-ALIAS-EXIT（2026-11-11：`domain/` 根包 6 个 market 类型别名删除，§2 基线 40 → 34、§3 `domain/` 行去掉「兼容别名」；未发版，见 `CHANGELOG.md` `[Unreleased]`）；代码-文档对齐审计（2026-11-11：§2 导出面计数按 `docs/api-surface.txt` 基线校正 —— domain 40 / market 41 / engine 210；§3 ADR-0002 的 core-only 例外已由 CT-06-B 收口；v0.7~v0.9 tag 推送与下游 pin 状态复核）；QT-05 ③-① 落码完成本仓侧（§2 订正「只依赖 kit」为实测零依赖 + 四个包均标已落 + errors//abi/ 按 adr/0003 并入 engine；§3 四行按实测收紧；§5 依赖图同步订正；§6 ADR 索引补 0002~0004；§8 S1 补推送结论：6 个 commit 已进 `origin/main`（该批 HEAD = `fbe9a2d`），`go get` 实测可解析，下游腿待 core/agent 执行）
+last-verified: 2026-11-30
+verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节与本次治理修复；仅文档复核，未重验代码现状）；此前：CT-06-ALIAS-EXIT（2026-11-11：`domain/` 根包 6 个 market 类型别名删除，§2 基线 40 → 34、§3 `domain/` 行去掉「兼容别名」；未发版，见 `CHANGELOG.md` `[Unreleased]`）；代码-文档对齐审计（2026-11-11：§2 导出面计数按 `docs/api-surface.txt` 基线校正 —— domain 40 / market 41 / engine 210；§3 ADR-0002 的 core-only 例外已由 CT-06-B 收口；v0.7~v0.9 tag 推送与下游 pin 状态复核）；QT-05 ③-① 落码完成本仓侧（§2 订正「只依赖 kit」为实测零依赖 + 四个包均标已落 + errors//abi/ 按 adr/0003 并入 engine；§3 四行按实测收紧；§5 依赖图同步订正；§6 ADR 索引补 0002~0004；§8 S1 补推送结论：6 个 commit 已进 `origin/main`（该批 HEAD = `fbe9a2d`），`go get` 实测可解析，下游腿待 core/agent 执行）
 ---
 
 # 架构 — tellurion-contracts
