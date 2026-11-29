@@ -19,7 +19,7 @@ verified-by: 2026-11-13 `CT-COVERAGE-FLOOR` 收口 ✅——本机全量实测 *
 > 来源：`tellurion-docs:docs/design/v2-0-target-architecture.md` §4/§6/§9。v2 对本仓只写「**仅当至少两仓确需共享时**，版本化调整快照身份、验证证据或选包结果的纯形状」。
 
 - **验证证据（5+1 verdict）**：今天只有 agent 产出、UI 复刻类型（`tellurion-agent:pkg/ai/validation/aggregate.go`、`tellurion-ui:web/src/api/explore.ts`），**未达「两仓确需共享形状」门槛**（UI 走 JSON 反代，不需要 Go 类型）。不立单。
-- **快照身份**：`run.ProvenanceView`（三 hash 读面）已在仓内；是否把数据版本并入 `dataset_snapshot_hash` 是 core 的裁决（`tellurion:CORE-V2-P1A-REPLAY-BITWISE` ⛔），**形状变更只能由该裁决触发**，本仓不预埋字段。
+- **快照身份**：`run.ProvenanceView`（三 hash 读面）已在仓内；数据版本是否入 `dataset_snapshot_hash` **已裁「入」**（ODR-075 D2），但这是**填空**而非形状变更（`DataVersion` 早在 `engine/provenance.go:145-178` 的六项里），施工归 core `CORE-V2-P1A-REPLAY-BITWISE`；本仓不新增字段。
 - **选包结果**：仅 V2 触发时才可能需要，未触发不立。
 - **纪律**：只增不破、零实现、零 DB；`X-OPENAPI-INGEST` 的作废裁决（core `docs/openapi.yaml` 唯一真相）继续有效。
 
