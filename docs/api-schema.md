@@ -135,6 +135,21 @@ host API 的 abi 版本、内存区所有权、枚举上限。冻结集合是 **
 > **哨兵不迁**：12 个契约哨兵是 broker 进程内错误值，HTTP 消费方按键值码（wire code）判定；
 > 迁进契约会把「仓储/状态机私有语义」冻成跨仓承诺。
 
+### 3.2.1 `arrival_price` 是**可选**字段（`v0.12.0`，本次有意扩张）
+
+`OrderRequest` / `OrderState` 自 `v0.12.0` 起各带一个 `arrival_price`（`*float64` + `omitempty`）：
+
+| 情形 | wire | 语义 |
+|---|---|---|
+| 未覆盖 | 该键不出现（或显式 `null`） | 这批订单没有到达价观测；消费方（core `pkg/ledger`）只能标「不可判定」，**不得拿 0 当成本** |
+| 已捕获 | `"arrival_price":1686.25` | 决策时点捕获价，必须 > 0 且有限 |
+| 显式 `0` | `"arrival_price":0` | 编解码可区分，但**不是**合法到达价 —— `0` 不等于「到达价为零」 |
+
+- **wire 兼容判据**：缺省该字段时报文与 `v0.11.0` 逐字节一致（`broker/wire_test.go` 的 13 条向量零改动），
+  `docs/api-surface.txt` 只动这**两行**结构体指纹、导出符号数仍为 576 ⇒ 记 MINOR，不记 breaking。
+- **口径**：与 core `pkg/ledger.PriceObservation`（ADR-048 D5）一致 —— 缺失必须有显式状态，不得伪装成零。
+- **回带责任**：通道只透传调用方给的值，**不得**用成交价 / 收盘价 / 0 顶替（`BROKER-V17-ARRIVAL-PRICE-PASSTHROUGH`）。
+
 ## 4. 版本与兼容
 
 - **0.x 阶段**（现在 → 1.0）：允许 breaking，但必须 **bump MINOR + 写 CHANGELOG 条目**。

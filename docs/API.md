@@ -772,6 +772,12 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 > `OrderRequest.Fingerprint`（幂等指纹是 broker 的仓储规则，不是 wire 形状）、12 个契约哨兵
 > （进程内错误值，HTTP 消费方只看 wire code）。包内**零 I/O、零时钟、零 decode**。
 > **三处与 `domain` 的形状差异**见 `api-schema.md` §3.2，**禁止**用类型别名把两侧等同。
+>
+> **本次是「有意扩张」，不是形状漂移（v0.12.0，MINOR）**：`OrderRequest` / `OrderState` 各加一个
+> **可选**字段 `arrival_price`（`*float64` + `omitempty`，指针三态：缺键 / `null` = 未覆盖，显式 `0` = 提供了 0）。
+> 判据 —— 缺省该字段时 wire 字节与 `v0.11.0` **逐字节一致**（`broker/wire_test.go` 的 13 条向量零改动），
+> `docs/api-surface.txt` 只动了这**两行**结构体指纹、符号数仍为 576（不是新增符号）。
+> 加它的理由与消费方见 §5.8；需求来源 `tellurion-broker:docs/TASKS.md` `BROKER-V17-ARRIVAL-PRICE-PASSTHROUGH`。
 
 | 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
 |---|---|---|---|
@@ -794,10 +800,10 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `OrderUnknown` | const | stable | `"unknown"`：**未决**状态，不是拒绝；调用方只能查单 / 对账，禁止重发 |
 | `OrderStatus.Valid` | method | stable | 是否八值之一；零值 → false |
 | `OrderStatus.Terminal` | method | stable | `filled` / `cancelled` / `rejected` / `expired` → true；`unknown` **不是**终态 |
-| `OrderRequest` | type | stable | 7 字段；`quantity` 是**整股 `int`**；`limit_price` **`omitempty`**（市价单不出现该键） |
+| `OrderRequest` | type | stable | 8 字段；`quantity` 是**整股 `int`**；`limit_price` **`omitempty`**（市价单不出现该键）；`arrival_price` 是**可选指针**（缺键 = 未覆盖，**不写 0 冒充**） |
 | `OrderAck` | type | stable | 7 字段；`broker_order_id` / `code` / `reason` **`omitempty`**；`accepted_at` 恒出现（非指针） |
 | `CancelRequest` | type | stable | 2 字段，都 **`omitempty`**：至少一个非空，优先按 `client_order_id` 幂等 |
-| `OrderState` | type | stable | 9 字段；`filled_quantity` / `avg_fill_price` / `remaining_quantity` **无 omitempty**（零也出现） |
+| `OrderState` | type | stable | 10 字段；`filled_quantity` / `avg_fill_price` / `remaining_quantity` **无 omitempty**（零也出现）；`arrival_price` 同 `OrderRequest`（可选，缺键 = 未覆盖） |
 | `Fill` | type | stable | 11 字段；`broker_order_id` **`omitempty`**；`stamp_tax` 零值也出现 |
 | `Position` | type | stable | 7 字段；`quantity` / `available_quantity` 是**整股 `int`**（不是 `domain.Position.Quantity` 的 `float64`） |
 | `Cash` | type | stable | `total` / `available`（float64） |
@@ -926,7 +932,8 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 
 | 判据 | 口径 | 证据 |
 |---|---|---|
-| 订单三件套 | `OrderRequest`（7）/ `OrderAck`（7）/ `OrderState`（9）逐字段对齐；`limit_price` / `broker_order_id` / `code` / `reason` 带 `omitempty`，其余零值也出现 | `tellurion-broker:internal/gateway/model.go`；`tellurion-broker:docs/api-schema.md` §1.5 逐字段表 |
+| 订单三件套 | `OrderRequest`（8）/ `OrderAck`（7）/ `OrderState`（10）逐字段对齐；`limit_price` / `broker_order_id` / `code` / `reason` / `arrival_price` 带 `omitempty`，其余零值也出现 | `tellurion-broker:internal/gateway/model.go`；`tellurion-broker:docs/api-schema.md` §1.5 逐字段表 |
+| `arrival_price` 语义（v0.12.0，**本次有意扩张**） | **未覆盖 ≠ 0**：类型是 `*float64` + `omitempty`，**缺键 / `null` = 未覆盖**（消费方只能标「不可判定」，不得拿 0 当成本）；「未提供」与「提供了 0」在序列化与反序列化两侧都可区分，但 `0` 不是合法到达价（非 nil 必须 > 0 且有限）。语义与 core `pkg/ledger.PriceObservation` 的 `captured` 同义（`uncovered` 必须带原因，原因走账本侧，不塞进 wire） | 消费方 `tellurion:pkg/ledger`（订单账 `OrderLedgerEntry.ArrivalPrice`，滑点分解）；回传方 `tellurion-broker`（`BROKER-V17-ARRIVAL-PRICE-PASSTHROUGH`）；语料 `conformance/broker_cases.json` 的 `limit-with-arrival-price` / `filled-with-arrival-price` |
 | 账户族 | `Fill`（11）/ `Position`（7）/ `Cash`（2）/ `Fees`（3）/ `AccountSnapshot`（6）；空持仓出 `[]` 不是 `null` | 同上；`internal/httpapi` 的键集合用例 |
 | 紧急清仓 | `EmergencyFlattenResult`（6）+ `FlattenedPosition`（7）/ `SkippedPosition`（4）；未确认成交一律进 `skipped`，不得计入 `sold` | 同上；`SVC-BROKER-G1` 端点清单 |
 | 与 `domain` 的三处差异 | `quantity` 整股 `int`（vs `float64`）、`Side` 两值（vs `Direction` 四值）、`OrderType` 两值（vs 四值）；**禁止**类型别名等同 | `docs/api-schema.md` §3.2；`domain/types.go` 对照 |

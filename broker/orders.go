@@ -15,6 +15,14 @@ type OrderRequest struct {
 	OrderType     OrderType `json:"order_type"`
 	Quantity      int       `json:"quantity"`
 	LimitPrice    float64   `json:"limit_price,omitempty"`
+	// ArrivalPrice 是调用方在**决策时点捕获**的到达价（ADR-048 D5；语义与 core
+	// `pkg/ledger.PriceObservation` 的 `captured` 一致），用于事后滑点分解。
+	//
+	// **可选，缺省即「未覆盖」**：nil（JSON 缺键或 `null`）表示这笔订单没有到达价
+	// 观测，消费方只能标「不可判定」，**不得拿 0 当成本**。指针三态让「未提供」
+	// 与「提供了 0」在序列化与反序列化两侧都可区分；非 nil 时必须是有限正数
+	// （0 / 负数是非法值，不是「到达价为零」）。
+	ArrivalPrice *float64 `json:"arrival_price,omitempty"`
 }
 
 // OrderAck 是下单受理回执。**受理 ≠ 成交。**
@@ -46,4 +54,8 @@ type OrderState struct {
 	LastUpdate        time.Time   `json:"last_update"`
 	Code              string      `json:"code,omitempty"`
 	Reason            string      `json:"reason,omitempty"`
+	// ArrivalPrice 是通道**回带**的到达价，语义与 `OrderRequest.ArrivalPrice`
+	// 完全一致（nil = 未覆盖，非 nil 必须是有限正数）。回带必须逐字透传调用方
+	// 给的值：通道不得用成交价 / 收盘价 / 0 冒充到达价。
+	ArrivalPrice *float64 `json:"arrival_price,omitempty"`
 }

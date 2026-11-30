@@ -33,6 +33,24 @@
     }
   },
   {
+    "id": "broker-order/limit-with-arrival-price",
+    "kind": "order_request_json",
+    "sides": ["contracts"],
+    "input": {
+      "client_order_id": "c-4",
+      "account_id": "acc-1",
+      "symbol": "600519",
+      "side": "buy",
+      "order_type": "limit",
+      "quantity": 100,
+      "limit_price": 1685.5,
+      "arrival_price": 1686.25
+    },
+    "expect": {
+      "json": "{\"client_order_id\":\"c-4\",\"account_id\":\"acc-1\",\"symbol\":\"600519\",\"side\":\"buy\",\"order_type\":\"limit\",\"quantity\":100,\"limit_price\":1685.5,\"arrival_price\":1686.25}"
+    }
+  },
+  {
     "id": "broker-ack/accepted",
     "kind": "order_ack_json",
     "sides": ["contracts"],
@@ -78,6 +96,24 @@
     },
     "expect": {
       "json": "{\"client_order_id\":\"c-1\",\"broker_order_id\":\"b-9\",\"status\":\"filled\",\"filled_quantity\":100,\"avg_fill_price\":1685.5,\"remaining_quantity\":0,\"last_update\":\"2026-11-07T09:30:00Z\"}"
+    }
+  },
+  {
+    "id": "broker-order-state/filled-with-arrival-price",
+    "kind": "order_state_json",
+    "sides": ["contracts"],
+    "input": {
+      "client_order_id": "c-4",
+      "broker_order_id": "b-10",
+      "status": "filled",
+      "filled_quantity": 100,
+      "avg_fill_price": 1685.5,
+      "remaining_quantity": 0,
+      "last_update": "2026-11-07T09:30:00Z",
+      "arrival_price": 1686.25
+    },
+    "expect": {
+      "json": "{\"client_order_id\":\"c-4\",\"broker_order_id\":\"b-10\",\"status\":\"filled\",\"filled_quantity\":100,\"avg_fill_price\":1685.5,\"remaining_quantity\":0,\"last_update\":\"2026-11-07T09:30:00Z\",\"arrival_price\":1686.25}"
     }
   },
   {

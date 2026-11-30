@@ -7,7 +7,37 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.11.0` 已把 V2.0 W0 的全部契约增量与本条的三族可选规则一次发出。
+无未发版改动：`v0.12.0` 已把 `arrival_price` 可选字段一次发出。
+
+## [v0.12.0] - 2026-12-01
+
+MINOR 发版（纯加法：`broker/` 的两个订单结构各加一个**可选**字段）。解锁
+`tellurion-broker:docs/TASKS.md` 的 `BROKER-V17-ARRIVAL-PRICE-PASSTHROUGH`（原 ⛔：contracts 无该字段）。
+
+- `broker`：`OrderRequest` / `OrderState` 各新增 `ArrivalPrice *float64`（tag `json:"arrival_price,omitempty"`）。
+  **未覆盖 ≠ 0**：缺键 / `null` 表示这笔订单没有到达价观测，消费方只能标「不可判定」，不得拿 0 当成本；
+  「未提供」与「提供了 0」在序列化与反序列化两侧都可区分（指针三态），但 `0` 不是合法到达价（非 nil 必须 > 0 且有限）。
+  语义与 core `pkg/ledger.PriceObservation` 的 `captured` 同义（ADR-048 D5：形状由账本定义，通道只回传）。
+- **这是有意扩张，不是形状漂移**：缺省该字段时 wire 字节与 `v0.11.0` **逐字节一致**
+  （`broker/wire_test.go` 13 条向量零改动），导出符号数 576 → 576（只增字段、不增符号），
+  `docs/api-surface.txt` 的 `git diff --numstat` = `2 / 2`，恰好是 `OrderRequest` / `OrderState` 两行结构体指纹。
+- 守卫更新：`docs/API.md` §4 `broker/` 表登记两个字段与「有意扩张」判据、§5.8 补 `arrival_price` 语义行；
+  `docs/api-schema.md` 新增 §3.2.1；`docs/api-surface.txt` 由 `check_surface_freeze -update` 重生成。
+  四条护栏实测：`check_api_surface` 576/576 ✅、`check_surface_freeze` 565 行 = 565 ✅、
+  `check_contract_shape` 0 项 ✅、`check_release_matrix` 0 项 ✅。
+- 语料：`conformance/broker_cases.json` 新增 `broker-order/limit-with-arrival-price`、
+  `broker-order-state/filled-with-arrival-price` 两例（合计 12 例）；既有 10 例的期望字节零改动
+  （那 10 例同时也是「缺省不写键」的反证）。
+- 未加 `Fill` / `OrderAck`：到达价是**订单级**决策时点价格（core `FillLedgerEntry` 无该字段），
+  往成交面加会冻出一个没有消费方的承诺。`OrderRequest`（调用方传入）+ `OrderState`（通道回带）是唯一一对。
+
+### 下游影响与 pin 链
+
+- 纯加法：无编译破坏（全仓 `OrderRequest` / `OrderState` 字面量均为**具名字段**，无位置化字面量），
+  消费仓升 pin 即可用；未升 pin 的仓按 `v0.11.0` 读同一份报文不受影响（多出的键在 `DisallowUnknownFields`
+  下会被拒 —— 所以顺序是**先升读侧，再产带 `arrival_price` 的报文**）。
+- 解锁面：`tellurion-broker`（回传实现 + 升 pin）、`tellurion:pkg/ledger`（订单账消费）。
+- 发版前四条护栏全绿；`conformance/release_tag_test.go` 要求新 tag 里带 `conformance/cases.json`（本 tag 已带）。
 
 ## [v0.11.0] - 2026-12-01
 

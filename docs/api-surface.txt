@@ -15,8 +15,8 @@ broker/OrderMarket OrderType
 broker/OrderPartiallyFilled OrderStatus
 broker/OrderPending OrderStatus
 broker/OrderRejected OrderStatus
-broker/OrderRequest struct{ClientOrderID string; AccountID string; Symbol string; Side Side; OrderType OrderType; Quantity int; LimitPrice float64}
-broker/OrderState struct{ClientOrderID string; BrokerOrderID string; Status OrderStatus; FilledQuantity int; AvgFillPrice float64; RemainingQuantity int; LastUpdate time.Time; Code string; Reason string}
+broker/OrderRequest struct{ClientOrderID string; AccountID string; Symbol string; Side Side; OrderType OrderType; Quantity int; LimitPrice float64; ArrivalPrice *float64}
+broker/OrderState struct{ClientOrderID string; BrokerOrderID string; Status OrderStatus; FilledQuantity int; AvgFillPrice float64; RemainingQuantity int; LastUpdate time.Time; Code string; Reason string; ArrivalPrice *float64}
 broker/OrderStatus string
 broker/OrderStatus.Terminal() bool
 broker/OrderStatus.Valid() bool
