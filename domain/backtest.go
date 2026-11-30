@@ -88,6 +88,10 @@ type WalkForwardResult struct {
 	// 行情相对 A 段的衰减程度」。字段名与 json tag 是历史遗留（改了会破坏
 	// API 兼容），真实参数优化引擎落地后另行评估语义与改名。
 	OOSvsTrain float64 `json:"oos_vs_train"`
+
+	// UndefinedMetrics 列出本窗口里「没有取值」的指标及原因（导出时这些字段写
+	// null、字段本身保留）。见 walkforward_json.go 的裁决说明。
+	UndefinedMetrics []UndefinedMetric `json:"undefined_metrics,omitempty"`
 }
 
 type WalkForwardReport struct {
@@ -112,4 +116,8 @@ type WalkForwardReport struct {
 	OverfitScore   float64 `json:"overfit_score"`
 	ProbNoOverfit  float64 `json:"prob_no_overfit"`
 	StabilityScore float64 `json:"stability_score"`
+
+	// UndefinedMetrics 列出报告级聚合指标里「没有取值」的项及原因（导出时这些
+	// 字段写 null、字段本身保留）。见 walkforward_json.go 的裁决说明。
+	UndefinedMetrics []UndefinedMetric `json:"undefined_metrics,omitempty"`
 }

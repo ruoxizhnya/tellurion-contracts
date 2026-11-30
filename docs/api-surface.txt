@@ -78,9 +78,13 @@ domain/MarketRegime struct{Trend string; Volatility string; Sentiment float64; T
 domain/ParseFactorType(string) (FactorType, bool)
 domain/PortfolioValue struct{Date time.Time; TotalValue float64; Cash float64; Positions float64}
 domain/Trade struct{ID string; Symbol string; Direction Direction; Quantity float64; Price float64; Commission float64; TransferFee float64; StampTax float64; Timestamp time.Time; PendingQty float64; FilledQty float64}
+domain/UndefinedMetric struct{Metric string; Reason string}
+domain/UndefinedMetricNames([]UndefinedMetric) []string
 domain/WalkForwardParams struct{TrainDays int; TestDays int; StepDays int; MinTrainDays int}
-domain/WalkForwardReport struct{StrategyID string; Universe string; Windows []*WalkForwardResult; AvgTestSharpe float64; AvgTestReturn float64; AvgTestMaxDD float64; AvgDegradation float64; PassRate float64; OverallPass bool; StdTestSharpe float64; StdDegradation float64; OverfitScore float64; ProbNoOverfit float64; StabilityScore float64}
-domain/WalkForwardResult struct{WindowIndex int; TrainStart string; TrainEnd string; TestStart string; TestEnd string; TrainResult *BacktestResult; TestResult *BacktestResult; TrainSharpe float64; TestSharpe float64; TestReturn float64; TestMaxDrawdown float64; OOSvsTrain float64}
+domain/WalkForwardReport struct{StrategyID string; Universe string; Windows []*WalkForwardResult; AvgTestSharpe float64; AvgTestReturn float64; AvgTestMaxDD float64; AvgDegradation float64; PassRate float64; OverallPass bool; StdTestSharpe float64; StdDegradation float64; OverfitScore float64; ProbNoOverfit float64; StabilityScore float64; UndefinedMetrics []UndefinedMetric}
+domain/WalkForwardReport.MarshalJSON() ([]byte, error)
+domain/WalkForwardResult struct{WindowIndex int; TrainStart string; TrainEnd string; TestStart string; TestEnd string; TrainResult *BacktestResult; TestResult *BacktestResult; TrainSharpe float64; TestSharpe float64; TestReturn float64; TestMaxDrawdown float64; OOSvsTrain float64; UndefinedMetrics []UndefinedMetric}
+domain/WalkForwardResult.MarshalJSON() ([]byte, error)
 domain/market/AsiaShanghai = time.FixedZone("Asia/Shanghai", 8*60*60)
 domain/market/DailyVisibleAt(time.Time) time.Time
 domain/market/Dividend struct{ID int64; Symbol string; AnnDate time.Time; RecDate time.Time; PayDate time.Time; DivAmt float64; StkDiv float64; StkRatio float64; CashRatio float64}

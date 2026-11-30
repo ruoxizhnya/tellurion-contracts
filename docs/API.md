@@ -271,7 +271,11 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `Trade` | type | stable | 成交记录（方向 / 数量 / 价格 / 三项费用 / 时间戳 / 未成交与已成交数量） |
 | `WalkForwardParams` | type | stable | 滚动窗口参数（训练 / 测试 / 步长 / 最小训练窗） |
 | `WalkForwardResult` | type | stable | 单窗口结果（两段回测 + Sharpe + 收益 + 回撤）。⚠️ `OOSvsTrain` 名实不符（REV-20）：当前没有参数优化步骤，它只反映「B 段相对 A 段的衰减」，**不是**过拟合度量；json tag 是历史遗留，改名 = 破坏 API |
-| `WalkForwardReport` | type | stable | 多窗口汇总（均值 / 标准差 / 通过率 / 总体是否通过）。⚠️ `OverfitScore` / `ProbNoOverfit` 同样是历史名（REV-20），当前语义是分段衰减的分档映射 |
+| `WalkForwardReport` | type | stable | 多窗口汇总（均值 / 标准差 / 通过率 / 总体是否通过）。⚠️ `OverfitScore` / `ProbNoOverfit` 同样是历史名（REV-20），当前语义是分段衰减的分档映射。**非有限指标（NaN/Inf）导出为 `null`、字段保留，并在对象上附 `undefined_metrics`**（2026-12-01 裁决，见 `CORE-WALKFORWARD-REPORT-NONFINITE`） |
+| `WalkForwardResult.MarshalJSON` | method | stable | 单窗口结果的序列化：非有限浮点写 `null`、字段保留，并登记 `undefined_metrics`（`metric` + `reason`）。不允许因指标未定义就让整份报告失败 |
+| `WalkForwardReport.MarshalJSON` | method | stable | 报告级同口径；`windows` 恒存在，嵌套窗口各带自己的 `undefined_metrics` |
+| `UndefinedMetric` | type | stable | 「指标未定义」的显式说明（`metric` 字段路径 + `reason` 成因，如 `train_sharpe ≈ 0`） |
+| `UndefinedMetricNames` | func | stable | 取 `[]UndefinedMetric` 的指标名列表，供消费端做显式未定义态判断 |
 
 **跨仓数据族（core + `tellurion-data` 两个使用方 ⇒ 留本仓；标 experimental，下游不要依赖）**
 
