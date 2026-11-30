@@ -28,3 +28,39 @@
 ```
 
 结论：读者不认新族时 golden 立刻红（fail-closed）；还原后复绿且字节一致。
+
+---
+
+# E-V33-4 破坏验证（W1-01 契约发版，V2.0 W1-01 / ADR-046 D1 验收 ①）
+
+日期：2026-12-01
+仓：tellurion-contracts
+被测判据：`go test ./risk -run TestGoldenVector_SnapshotHash -v`（`14ecab86…` 向量即「历史不变」判据）
+
+发版内容：`RuleType` 增 `governance_blacklist` / `overnight_budget` 两族（`parameter_bounds` 已在 W0 落），
+`DomainSnapshotHash` 保持 `tellurion.risk_snapshot_hash.v1`，`snapshotHash` 编码帧与 `canonicalParams` 规范化未动。
+
+## 变异点
+
+`risk/snapshot.go` 的域标签升 v2（模拟「改域标签」这一类最危险的漂移）：
+
+```
+-const DomainSnapshotHash = "tellurion.risk_snapshot_hash.v1"
++const DomainSnapshotHash = "tellurion.risk_snapshot_hash.v2"
+```
+
+## 实测
+
+```
+[MUTATE]   risk\snapshot.go :: TestGoldenVector_SnapshotHash exit=1 (expect non-zero)
+           FAIL snapshot_test.go:50: Hash() = 9e3d9e59b9c32c011440e0189c52518b44d9df5c0da97f74b8f4afa39d0d6703,
+                                      want 14ecab865bebaef54052354b63caa5d351f533ab112e1a29a9dcad3707955c5b
+[RESTORE]  sha256_before=05D78FC0D2CCADA9FEBD78AE3FC14CE133F6B1AB15859A6A1C92A0D5B80470E8
+           sha256_after =05D78FC0D2CCADA9FEBD78AE3FC14CE133F6B1AB15859A6A1C92A0D5B80470E8
+           byte-identical=True
+[RESTORED] risk\snapshot.go :: TestGoldenVector_SnapshotHash exit=0 (expect 0)
+           TestSnapshotHash_Rejections / TestFrozenLiterals / TestSentinelsStayDistinct 同批复绿
+```
+
+结论：改域标签一个字符即全历史 `risk_rules_hash` 作废（golden 立刻红）；逐字节还原后复绿，
+且 `risk/snapshot.go` 的 SHA256 前后完全一致（`05D78FC0…5B80470E8`）。

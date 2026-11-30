@@ -689,6 +689,9 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 > **scope 语义（2026-11-11 主任裁决，正式口径）**：进程级策略源的选择顺序是 `global` → `strategy`
 > （global 提供组合级基线，strategy 提供单策略覆盖；回退是**正常优先级语义**，不是兜底）；
 > `account` / `symbol` 不参与进程级选择。选中 scope 内**四类规则各恰好一条**，缺一类或同类多条 ⇒ 拒。
+> 三族新规则（`parameter_bounds` / `governance_blacklist` / `overnight_budget`）是**可选**族
+> （ADR-046 D1）：出现时至多一条/类/scope，缺它们不改变上面这条旧四类口径；
+> 「至多一条 + params 词典 + 版本哈希」的扩展校验在消费方（ADR-046 D2）。
 > `params` 的严格解码（未知键拒收）在消费方，冻结词典归 `tellurion-risk`；本包只做规范化与体积上限。
 
 | 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
@@ -700,6 +703,9 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `RuleTypeStopLoss` | const | **frozen** | `"stop_loss"` |
 | `RuleTypeRegime` | const | **frozen** | `"regime"` |
 | `RuleTypeTakeProfit` | const | **frozen** | `"take_profit"` |
+| `RuleTypeParameterBounds` | const | stable | `"parameter_bounds"`（V-33.P2 / ADR-046 D1）。**可选族**：至多一条/scope，缺失不破坏 `ValidateScope` |
+| `RuleTypeGovernanceBlacklist` | const | stable | `"governance_blacklist"`（V-31.P2 / ADR-046 D1）。**可选族**：至多一条/scope；params 关键字段 `list_id` / `list_version_hash` / `as_of` / `source_policy`，名单条目按 `list_version_hash` 内容寻址、不在快照内联 |
+| `RuleTypeOvernightBudget` | const | stable | `"overnight_budget"`（V-32.P2 / ADR-046 D1）。**可选族**：至多一条/scope；params 关键字段 `threshold_set_version` / `exposure_cap_multiplier` / `leverage_cap` / `conservative_default`（缺数据默认降仓，不是放行） |
 | `Scope` | type | **frozen** | 规则适用范围（`string` 底层）。⚠️ 与 `engine/` 的 `ScopeSymbol`（`StrategyScope` 的取值 `"symbol"`，指每实例绑定一个 symbol）**不是同一个概念**，禁止用类型别名互转 |
 | `ScopeGlobal` | const | **frozen** | `"global"` |
 | `ScopeAccount` | const | **frozen** | `"account"` |

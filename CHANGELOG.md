@@ -7,16 +7,31 @@
 
 ## [Unreleased]
 
-MINOR 待发（V2.0 W0 契约增量，纯加法，导出面 391 → 574 个符号）：
+无未发版改动：`v0.11.0` 已把 V2.0 W0 的全部契约增量与本条的三族可选规则一次发出。
+
+## [v0.11.0] - 2026-12-01
+
+MINOR 发版（V2.0 W0 契约增量 + W1-01 三族齐备，纯加法，导出面 391 → 574 → 576 个符号）。
+**历史不变**：旧快照的字段集、编码帧与域标签 `v1` 一字未动，`risk/snapshot_test.go` 的
+`14ecab86…` golden 向量零改动。
 
 - `domain/market`：新增静态核心 `MarketBar`（不可变，构造即冻结）+ `MarketBarFields` / `TradingStatus` / 单位词表 `PriceUnit` / `VolumeUnit` 与显式空值 `Optional[T]`（V-28.P1 / V-28.P5）；新增事件词汇 `MarketEvent` / `SignalEvent` / `OrderEvent` / `FillEvent` 与 `EventType` / `Event`（V-18.P1，ADR-044 D2 只此一套名字）。
 - `domain`：新增 `FeatureKey[T]` / `FeatureCatalogEntry` / `FeatureCatalog` / `RegisterKey` / `Resolve[T]` / `DType` / `FeatureLifecycle`（V-28.P2 / V-19.P1）；新增 `TimedValue[T]`（V-23.P2）；新增 `ContractVersion` / `ContractKind` / `CheckCompatibility` / `ContractRegistry`（V-28.P3）；新增 `IntentEnvelope` / `EvidenceRef` / `TargetHolding` / `ParamPackageRef`（V-02.P2）。
 - `run`：新增 `StrategyManifest` / `FeatureRequirement` / `ParamSchema` / `DataDependency` / `ParamType`（V-29.P1）。本包首次引入跨包 import（`domain` / `domain/market`），仍为纯 DTO + 纯函数校验，无 I/O。
-- `risk`：`RuleType` 新增可选族 `parameter_bounds` 与严格解码 `ParameterBounds` / `ParseParameterBounds`（V-33.P2，ADR-046 D1）。**旧四类语义与编码不变**：`Snapshot.Hash` 对旧四类快照的输出与 `v0.10.1` 逐字节一致（`risk/snapshot_test.go` 的 `14ecab86…` 向量未改）。
+- `risk`：`RuleType` 新增三个**可选**族 `parameter_bounds` / `governance_blacklist` / `overnight_budget`（V-33.P2 / V-31.P2 / V-32.P2，ADR-046 D1），与严格解码 `ParameterBounds` / `ParseParameterBounds`（V-33.P2）。**旧四类语义与编码不变**：`Snapshot.Hash` 对旧四类快照的输出与 `v0.10.0` 逐字节一致（`risk/snapshot_test.go` 的 `14ecab86…` 向量未改）；域标签仍是 `tellurion.risk_snapshot_hash.v1`，不升 v2。三族是可选族（至多一条/类/scope），旧读者的 `ValidateScope` 口径一个字没动。
 - `engine`：`RunSpecInput` 新增可选 `StrategyManifestHash`（V-29.P4）。**空值不写帧**，历史 `run_spec_hash` 逐字节不变（ADR-047 D2）。
 - `conformance`：`cases.json` 新增 `marketbar_shape` / `feature_key_shape` 两类语料，断言在 `conformance/marketbar_test.go`（V-28.P6）。
 - 登记面：`docs/API.md` 机器核对区补 183 行，`docs/api-surface.txt` 由 `check_surface_freeze -update` 重生成。
 - 裁决留痕：`docs/TASKS.md` 2026-11-30 的「本仓不新立单」按 2026-12-01 `v2-0-implementation-design.md` §2.2 W0 施工单执行（≥2 消费仓共用的形状才进本仓），见该文件 VR-28 条。
+
+### 下游影响与 pin 链
+
+- 纯加法：无编译破坏，消费仓升 pin 即可用上三族（旧读者不认识 `governance_blacklist` /
+  `overnight_budget` 时会在 `Verify` 的未知类型分支 fail-closed —— 部署顺序仍是**先升读者，再产新族快照**）。
+- 升 pin 顺序沿用本仓约定 **data → agent → core**，`risk` / `broker` / `orchestration` / `strategy`
+  各自独立提交；core 与 agent 由伪版本改回 `v0.11.0` 正式 tag。
+- 发版前 `go run ./tools/check_api_surface` / `check_surface_freeze` / `check_release_matrix` 三条全绿；
+  `conformance/release_tag_test.go` 要求新 tag 里带 `conformance/cases.json`（本 tag 已带）。
 
 
 ## [v0.10.0] - 2026-11-11

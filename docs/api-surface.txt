@@ -521,6 +521,8 @@ risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; Stop
 risk/ParameterBounds.Validate() error
 risk/ParseParameterBounds(json.RawMessage) (ParameterBounds, error)
 risk/RuleType string
+risk/RuleTypeGovernanceBlacklist RuleType
+risk/RuleTypeOvernightBudget RuleType
 risk/RuleTypeParameterBounds RuleType
 risk/RuleTypePositionSizing RuleType
 risk/RuleTypeRegime RuleType
