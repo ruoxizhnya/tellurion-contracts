@@ -1,0 +1,30 @@
+# E-V33-4 契约兼容 golden + 破坏验证（V-33.P2）
+
+日期：2026-12-01
+仓：tellurion-contracts
+被测判据：`go test ./risk -run TestParameterBounds -v`、`go test ./risk -run TestParameterBoundsParse -v`
+
+兼容 golden（旧读者口径未变）：
+- 旧四类快照 hash 固定为 `14ecab865bebaef54052354b63caa5d351f533ab112e1a29a9dcad3707955c5b`（`risk/snapshot_test.go` 既有向量，本次未改断言仍绿）；
+- 新增可选族 `parameter_bounds` 可哈希、可 `Verify`，且 `ValidateScope` 仍只要求旧四类各恰好一条（新族不得顶替旧四类）；
+- 严格解码：未知键 / 缺 `bounds_version` / 区间颠倒 / 非对象一律 fail-closed。
+
+## 变异点
+
+`risk/snapshot.go` 的类型白名单里删掉 `parameter_bounds`：
+
+```
+-	RuleTypeParameterBounds: {},
+```
+
+## 实测
+
+```
+[MUTATE]   risk\snapshot.go :: TestParameterBounds exit=1 (expect non-zero)
+[RESTORE]  sha256_before=5C9552647E50BE3C8C1EE1507AC467C34F5A509F98C7BF3D85E0837BBB5ADA59
+           sha256_after =5C9552647E50BE3C8C1EE1507AC467C34F5A509F98C7BF3D85E0837BBB5ADA59
+           byte-identical=True
+[RESTORED] risk\snapshot.go :: TestParameterBounds exit=0 (expect 0)
+```
+
+结论：读者不认新族时 golden 立刻红（fail-closed）；还原后复绿且字节一致。

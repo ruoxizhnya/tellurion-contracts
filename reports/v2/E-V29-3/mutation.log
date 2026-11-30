@@ -1,0 +1,30 @@
+# E-V29-3 契约侧破坏验证（V-29.P4）
+
+日期：2026-12-01
+仓：tellurion-contracts
+被测判据：`go test ./engine -run TestRunSpecHashManifest -v`
+
+判据两面：
+1. **空声明不写帧** —— `RunSpecInput` 不带 `StrategyManifestHash` 时，`run_spec_hash` 与 V-29 之前逐字节一致（钉住 `2b66cc28…` 向量，ADR-047 D2 口径不变）；
+2. **有声明即参与身份** —— 同参不同声明必须得到不同 hash。
+
+## 变异点
+
+`engine/provenance.go`：
+
+```
+- if in.StrategyManifestHash != "" {
++ if in.StrategyManifestHash != "" || true {
+```
+
+## 实测
+
+```
+[MUTATE]   engine\provenance.go :: TestRunSpecHashManifest exit=1 (expect non-zero)
+[RESTORE]  sha256_before=EC86538120B0812FE45B448AF66B9715EB848794ED442C53F2E284FA50D6754A
+           sha256_after =EC86538120B0812FE45B448AF66B9715EB848794ED442C53F2E284FA50D6754A
+           byte-identical=True
+[RESTORED] engine\provenance.go :: TestRunSpecHashManifest exit=0 (expect 0)
+```
+
+结论：无条件写帧会让历史 hash 全部改变，判据立刻红；还原后复绿且字节一致。

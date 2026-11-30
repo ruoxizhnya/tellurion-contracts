@@ -1,0 +1,27 @@
+# E-V28-1 契约侧破坏验证（V-28.P1/P6）
+
+日期：2026-12-01
+仓：tellurion-contracts
+被测判据：`go test ./domain/market -run TestMarketBarRejectsInvalid -v`（§3 E-V28-1 的契约侧入口）
+
+## 变异点
+
+`domain/market/marketbar.go` 的可交易一致性校验：
+
+```
+- if f.IsTradable && !f.TradingStatus.Tradable() {
++ if false && f.IsTradable && !f.TradingStatus.Tradable() {
+```
+
+## 实测
+
+```
+[MUTATE]   domain\market\marketbar.go :: TestMarketBarRejectsInvalid exit=1 (expect non-zero)
+[RESTORE]  sha256_before=77758D9E55F7F76F17BAF2A2D036AAF4808BD8B1B0B4965077ED57A1E71F6D0A
+           sha256_after =77758D9E55F7F76F17BAF2A2D036AAF4808BD8B1B0B4965077ED57A1E71F6D0A
+           byte-identical=True
+[RESTORED] domain\market\marketbar.go :: TestMarketBarRejectsInvalid exit=0 (expect 0)
+```
+
+结论：改坏必红（exit=1），逐字节还原后复绿（exit=0），文件 SHA256 前后一致。
+附注：`visible_at` 零值校验不是唯一防线（后置的 `visible_at < event_time` 分支会兜住），因此变异选的是**唯一**防线「is_tradable 与 trading_status 一致性」。

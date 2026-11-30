@@ -1,0 +1,29 @@
+# E-V01-1 契约侧破坏验证（V-18.P1 / V-01.P2）
+
+日期：2026-12-01
+仓：tellurion-contracts
+被测判据：`go test ./domain/market -run TestStandardEvent -v`
+
+「每个订单必须引用 decision_id」在契约层的落地：`NewOrderEvent` / `NewFillEvent` 对空
+`decision_id` 直接拒绝构造，且 `Validate` 复检同一不变量（反序列化/手工拼装绕不过）。
+
+## 变异点
+
+`domain/market/event.go` 的订单构造校验：
+
+```
+- if decisionID == "" {
++ if false && decisionID == "" {
+```
+
+## 实测
+
+```
+[MUTATE]   domain\market\event.go :: TestStandardEvent exit=1 (expect non-zero)
+[RESTORE]  sha256_before=47BA5AC6944C9AC347436D377BFDEF299BEF73EDE0814985E05ABFF0CF1664A7
+           sha256_after =47BA5AC6944C9AC347436D377BFDEF299BEF73EDE0814985E05ABFF0CF1664A7
+           byte-identical=True
+[RESTORED] domain\market\event.go :: TestStandardEvent exit=0 (expect 0)
+```
+
+结论：放行空 decision_id 即红；还原复绿且字节一致。
