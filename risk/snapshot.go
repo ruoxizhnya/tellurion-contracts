@@ -47,8 +47,10 @@ const DomainSnapshotHash = "tellurion.risk_snapshot_hash.v1"
 const MaxParamsBytes = 64 << 10
 
 // RuleType 是冻结的规则类型枚举。旧读者遇未知类型必须 fail-closed 拒收。
-// 选中 scope 内**四类规则各恰好一条**；缺一类或同类多条 ⇒ 拒（歧义不猜，
-// 见 Snapshot.ValidateScope）。新增类型 = MINOR；改既有取值的语义 = breaking。
+// 选中 scope 内**旧四类规则各恰好一条**；缺一类或同类多条 ⇒ 拒（歧义不猜，
+// 见 Snapshot.ValidateScope）。`parameter_bounds` 等新族是**可选**规则
+// （ADR-046 D1）：至多一条/类/scope，缺失不破坏 ValidateScope。
+// 新增类型 = MINOR；改既有取值的语义 = breaking。
 type RuleType string
 
 const (
@@ -60,13 +62,20 @@ const (
 	RuleTypeRegime RuleType = "regime"
 	// RuleTypeTakeProfit 止盈规则。
 	RuleTypeTakeProfit RuleType = "take_profit"
+	// RuleTypeParameterBounds 硬参数边界规则（V-33.P2 / ADR-046 D1）。
+	//
+	// 它是**可选**族：选中 scope 内旧四类仍要求各恰好一条，本类至多一条；
+	// 缺它不影响 ValidateScope —— 但缺它时裁剪器必须拒绝执行
+	// （「裁剪规则缺失即拒绝执行」，V-33.P6）。
+	RuleTypeParameterBounds RuleType = "parameter_bounds"
 )
 
 var ruleTypes = map[RuleType]struct{}{
-	RuleTypePositionSizing: {},
-	RuleTypeStopLoss:       {},
-	RuleTypeRegime:         {},
-	RuleTypeTakeProfit:     {},
+	RuleTypePositionSizing:  {},
+	RuleTypeStopLoss:        {},
+	RuleTypeRegime:          {},
+	RuleTypeTakeProfit:      {},
+	RuleTypeParameterBounds: {},
 }
 
 // Scope 是规则的适用范围。进程级策略源的选择顺序是 `global` → `strategy`

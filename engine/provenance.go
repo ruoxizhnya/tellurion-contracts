@@ -201,6 +201,14 @@ type RunSpecInput struct {
 	StrategyVersionHash     string
 	StrategyParamsEffective map[string]any // 定义默认 ⊕ run 覆写后的**生效值**（A3）
 
+	// StrategyManifestHash 是策略声明（required_features / 参数 schema / 数据依赖）
+	// 的指纹（V-29.P4）。
+	//
+	// **空值不参与编码**：不带声明的是 V-29 之前的历史请求，它们的 run_spec_hash
+	// 必须逐字节不变（ADR-047 D2「不改 run_spec_hash 口径」）。带了声明的新请求
+	// 才会多出一帧，因此「同参不同声明」不会被误判为同一次运行。
+	StrategyManifestHash string
+
 	// 票池（B4：RunUniverse 是 run 级稳定超集，当日可交易性不进 hash）
 	StockPool []string
 	IndexCode string
@@ -250,6 +258,11 @@ func (in RunSpecInput) Hash() (string, error) {
 	c.Str("strategy_artifact_hash", in.StrategyArtifactHash)
 	c.Str("strategy_version_hash", in.StrategyVersionHash)
 	c.Value("strategy_params_effective", in.StrategyParamsEffective)
+	// V-29.P4：声明指纹只在**声明存在**时入编码。空值不写帧 —— 否则每一个
+	// 历史 run_spec_hash 都会变，ADR-047 D2 的「不改口径」被破坏。
+	if in.StrategyManifestHash != "" {
+		c.Str("strategy_manifest_hash", in.StrategyManifestHash)
+	}
 
 	c.SymbolSet("stock_pool", in.StockPool)
 	c.Str("index_code", in.IndexCode)

@@ -215,6 +215,109 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `Provider.GetStocks` | method | experimental | 按交易所取证券列表（含退市，见 `Stock.DelistDate`）；错误分类同上 |
 | `Provider.GetLatestPrice` | method | experimental | 最新价（只给价格，不给时间戳——需要 PIT 判定的场景不要用它）；错误分类同上 |
 | `Provider.GetIndexConstituents` | method | experimental | 取指数成分代码；错误分类同上 |
+| `Event` | interface | stable | V2.0 W0 (see file comments and section 5) |
+| `Event.EventTimestampUTCms` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `Event.EventType` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `Event.Sequence` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `Event.Validate` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `EventType` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `EventType.String` | method | stable | — |
+| `EventType.Valid` | method | stable | — |
+| `EventTypeFill` | const | stable | — |
+| `EventTypeMarket` | const | stable | — |
+| `EventTypeOrder` | const | stable | — |
+| `EventTypeSignal` | const | stable | — |
+| `FillEvent` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `FillEvent.DecisionID` | method | stable | — |
+| `FillEvent.EventTimestampUTCms` | method | stable | — |
+| `FillEvent.EventType` | method | stable | — |
+| `FillEvent.Fee` | method | stable | — |
+| `FillEvent.OrderID` | method | stable | — |
+| `FillEvent.Price` | method | stable | — |
+| `FillEvent.Quantity` | method | stable | — |
+| `FillEvent.Sequence` | method | stable | — |
+| `FillEvent.Side` | method | stable | — |
+| `FillEvent.Symbol` | method | stable | — |
+| `FillEvent.Validate` | method | stable | — |
+| `FillEvent.VisibleAt` | method | stable | — |
+| `MarketBar` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `MarketBar.AdjustFactor` | method | stable | — |
+| `MarketBar.Close` | method | stable | — |
+| `MarketBar.Frequency` | method | stable | — |
+| `MarketBar.High` | method | stable | — |
+| `MarketBar.IsTradable` | method | stable | — |
+| `MarketBar.Low` | method | stable | — |
+| `MarketBar.MarshalJSON` | method | stable | — |
+| `MarketBar.Open` | method | stable | — |
+| `MarketBar.PriceUnit` | method | stable | — |
+| `MarketBar.Symbol` | method | stable | — |
+| `MarketBar.TimestampUTCms` | method | stable | — |
+| `MarketBar.TradingStatus` | method | stable | — |
+| `MarketBar.UnmarshalJSON` | method | stable | — |
+| `MarketBar.VisibleAt` | method | stable | — |
+| `MarketBar.VisibleBy` | method | stable | — |
+| `MarketBar.Volume` | method | stable | — |
+| `MarketBar.VolumeUnit` | method | stable | — |
+| `MarketBarFields` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `MarketEvent` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `MarketEvent.Bar` | method | stable | — |
+| `MarketEvent.EventTimestampUTCms` | method | stable | — |
+| `MarketEvent.EventType` | method | stable | — |
+| `MarketEvent.Sequence` | method | stable | — |
+| `MarketEvent.Validate` | method | stable | — |
+| `Missing` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewFillEvent` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewMarketBar` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewMarketEvent` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewOrderEvent` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewSignalEvent` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `Optional` | struct（泛型） | stable | V2.0 W0 (see file comments and section 5) |
+| `Optional.Get` | method | stable | — |
+| `Optional.MarshalJSON` | method | stable | — |
+| `Optional.Present` | method | stable | — |
+| `Optional.String` | method | stable | — |
+| `Optional.UnmarshalJSON` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `OrderEvent` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `OrderEvent.DecisionID` | method | stable | — |
+| `OrderEvent.EventTimestampUTCms` | method | stable | — |
+| `OrderEvent.EventType` | method | stable | — |
+| `OrderEvent.LimitPrice` | method | stable | — |
+| `OrderEvent.OrderID` | method | stable | — |
+| `OrderEvent.Quantity` | method | stable | — |
+| `OrderEvent.Sequence` | method | stable | — |
+| `OrderEvent.Side` | method | stable | — |
+| `OrderEvent.Symbol` | method | stable | — |
+| `OrderEvent.Validate` | method | stable | — |
+| `OrderEvent.VisibleAt` | method | stable | — |
+| `PriceUnit` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `PriceUnit.String` | method | stable | — |
+| `PriceUnit.Valid` | method | stable | — |
+| `PriceUnitCNYPerShare` | const | stable | — |
+| `PriceUnitIndexPoint` | const | stable | — |
+| `SignalEvent` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `SignalEvent.EventTimestampUTCms` | method | stable | — |
+| `SignalEvent.EventType` | method | stable | — |
+| `SignalEvent.Reason` | method | stable | — |
+| `SignalEvent.Sequence` | method | stable | — |
+| `SignalEvent.Symbol` | method | stable | — |
+| `SignalEvent.TargetWeight` | method | stable | — |
+| `SignalEvent.Validate` | method | stable | — |
+| `SignalEvent.VisibleAt` | method | stable | — |
+| `Some` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `TradingStatus` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `TradingStatus.String` | method | stable | — |
+| `TradingStatus.Tradable` | method | stable | — |
+| `TradingStatus.Valid` | method | stable | — |
+| `TradingStatusDelisted` | const | stable | — |
+| `TradingStatusLimitDown` | const | stable | — |
+| `TradingStatusLimitUp` | const | stable | — |
+| `TradingStatusSuspended` | const | stable | — |
+| `TradingStatusTrading` | const | stable | — |
+| `VolumeUnit` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `VolumeUnit.String` | method | stable | — |
+| `VolumeUnit.Valid` | method | stable | — |
+| `VolumeUnitLot` | const | stable | — |
+| `VolumeUnitShare` | const | stable | — |
 
 ### `domain/` — 包 `domain`（信号 / 订单 / 组合 / 公司行为 / 因子名册；2026-10-22 自 `tellurion:pkg/domain` 迁入）
 
@@ -283,6 +386,69 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 |---|---|---|---|
 | `MacroSeries` | type | experimental | 宏观序列行（指标 / 频率 / 观测日 / 值 / 单位 / 来源 / as-of） |
 | `MarketActivity` | type | experimental | 市场活跃度行（换手率 / 自由流通换手率 / 量比，全指针：nil = 上游未给） |
+| `CheckCompatibility` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `Compatibility` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ContractDescriptor` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ContractKind` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `ContractKind.String` | method | stable | — |
+| `ContractKind.Valid` | method | stable | — |
+| `ContractKindCore` | const | stable | — |
+| `ContractKindDynamic` | const | stable | — |
+| `ContractRegistry` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ContractRegistry.CheckUpgrade` | method | stable | — |
+| `ContractRegistry.Declare` | method | stable | — |
+| `ContractVersion` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ContractVersion.Compare` | method | stable | — |
+| `ContractVersion.String` | method | stable | — |
+| `DType` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `DType.String` | method | stable | — |
+| `DType.Valid` | method | stable | — |
+| `DTypeBool` | const | stable | — |
+| `DTypeFloat64` | const | stable | — |
+| `DTypeInt64` | const | stable | — |
+| `DTypeOf` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `DTypeString` | const | stable | — |
+| `DTypeTime` | const | stable | — |
+| `EvidenceRef` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `EvidenceRef.Validate` | method | stable | — |
+| `FeatureCatalog` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `FeatureCatalog.Entries` | method | stable | — |
+| `FeatureCatalog.Lookup` | method | stable | — |
+| `FeatureCatalog.Register` | method | stable | — |
+| `FeatureCatalogEntry` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `FeatureKey` | struct（泛型） | stable | V2.0 W0 (see file comments and section 5) |
+| `FeatureKey.DType` | method | stable | — |
+| `FeatureKey.IsZero` | method | stable | — |
+| `FeatureKey.Name` | method | stable | — |
+| `FeatureKey.Owner` | method | stable | — |
+| `FeatureKey.Unit` | method | stable | — |
+| `FeatureKey.Version` | method | stable | — |
+| `FeatureKey.VisibleAtRule` | method | stable | — |
+| `FeatureKeySpec` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `FeatureLifecycle` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `FeatureLifecycle.String` | method | stable | — |
+| `FeatureLifecycle.Valid` | method | stable | — |
+| `FeatureLifecycleActive` | const | stable | — |
+| `FeatureLifecycleDeprecated` | const | stable | — |
+| `FeatureLifecycleRegistered` | const | stable | — |
+| `FeatureLifecycleRetired` | const | stable | — |
+| `IntentEnvelope` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `IntentEnvelope.Validate` | method | stable | — |
+| `NewContractRegistry` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewFeatureCatalog` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewFeatureKey` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `NewTimedValue` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `ParamPackageRef` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ParseContractVersion` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `RegisterKey` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `Resolve` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `TargetHolding` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `TimedValue` | struct（泛型） | stable | V2.0 W0 (see file comments and section 5) |
+| `TimedValue.EventTime` | method | stable | — |
+| `TimedValue.IsZero` | method | stable | — |
+| `TimedValue.KnowledgeTime` | method | stable | — |
+| `TimedValue.Value` | method | stable | — |
+| `TimedValue.VisibleBy` | method | stable | — |
 
 ### `engine/` — 包 `contracts`（四契约 / 内核路由 / 成交口径 / canonical 身份 / abi；2026-10-22 自 `tellurion:pkg/backtest/contracts` 逐字迁入）
 
@@ -551,6 +717,10 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `ErrInvalidScope` | var | stable | `"scope is not in the frozen enum"` |
 | `ErrInvalidParams` | var | stable | `"rule params are invalid"` |
 | `ErrSnapshotMismatch` | var | stable | `"snapshot hash does not match content"` |
+| `ParameterBounds` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ParameterBounds.Validate` | method | stable | — |
+| `ParseParameterBounds` | func | stable | V2.0 W0 (see file comments and section 5) |
+| `RuleTypeParameterBounds` | const | stable | — |
 
 ### `run/` — 包 `run`（编排 wire 面三份形状；2026-11-07 CT-04 新建，`v0.8.0`）
 
@@ -573,6 +743,19 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `ChildKeyPrefix` | const | **frozen** | `"parent"`：子 run 幂等键的保留前缀；调用方自造键不得使用 |
 | `ChildKeySeparator` | const | **frozen** | `":"`：改它 = 全部子 run 的幂等身份改变（MAJOR） |
 | `ChildIdempotencyKey` | func | **frozen** | 纯函数 `parent:<parent_job_id>:<child_index>`；逐字节对齐 `tellurion-orchestration:internal/parents/service.go`。改规则 = MAJOR |
+| `DataDependency` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `FeatureRequirement` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ParamSchema` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `ParamType` | type | stable | V2.0 W0 (see file comments and section 5) |
+| `ParamType.String` | method | stable | — |
+| `ParamType.Valid` | method | stable | — |
+| `ParamTypeBool` | const | stable | — |
+| `ParamTypeNumber` | const | stable | — |
+| `ParamTypeString` | const | stable | — |
+| `StrategyManifest` | struct | stable | V2.0 W0 (see file comments and section 5) |
+| `StrategyManifest.FeatureNames` | method | stable | — |
+| `StrategyManifest.FeatureRequirement` | method | stable | — |
+| `StrategyManifest.Validate` | method | stable | — |
 
 ### `broker/` — 包 `broker`（订单 / 成交 / 账户 wire 面；2026-11-07 CT-05 新建，`v0.9.0`）
 

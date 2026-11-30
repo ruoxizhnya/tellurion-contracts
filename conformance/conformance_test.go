@@ -33,6 +33,9 @@ func TestContractConformance(t *testing.T) {
 		"visible_by":          checkVisibleBy,
 		"time_semantics":      checkTimeSemantics,
 		"run_spec_hash":       checkRunSpecHash,
+		// V-28.P6：核心 bar 与动态特征键的契约用例（断言住在 marketbar_test.go）。
+		"marketbar_shape":   checkMarketBarShape,
+		"feature_key_shape": checkFeatureKeyShape,
 	}
 
 	ran, skipped := 0, 0

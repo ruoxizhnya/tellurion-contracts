@@ -7,7 +7,17 @@
 
 ## [Unreleased]
 
-（无待发版条目。）
+MINOR 待发（V2.0 W0 契约增量，纯加法，导出面 391 → 574 个符号）：
+
+- `domain/market`：新增静态核心 `MarketBar`（不可变，构造即冻结）+ `MarketBarFields` / `TradingStatus` / 单位词表 `PriceUnit` / `VolumeUnit` 与显式空值 `Optional[T]`（V-28.P1 / V-28.P5）；新增事件词汇 `MarketEvent` / `SignalEvent` / `OrderEvent` / `FillEvent` 与 `EventType` / `Event`（V-18.P1，ADR-044 D2 只此一套名字）。
+- `domain`：新增 `FeatureKey[T]` / `FeatureCatalogEntry` / `FeatureCatalog` / `RegisterKey` / `Resolve[T]` / `DType` / `FeatureLifecycle`（V-28.P2 / V-19.P1）；新增 `TimedValue[T]`（V-23.P2）；新增 `ContractVersion` / `ContractKind` / `CheckCompatibility` / `ContractRegistry`（V-28.P3）；新增 `IntentEnvelope` / `EvidenceRef` / `TargetHolding` / `ParamPackageRef`（V-02.P2）。
+- `run`：新增 `StrategyManifest` / `FeatureRequirement` / `ParamSchema` / `DataDependency` / `ParamType`（V-29.P1）。本包首次引入跨包 import（`domain` / `domain/market`），仍为纯 DTO + 纯函数校验，无 I/O。
+- `risk`：`RuleType` 新增可选族 `parameter_bounds` 与严格解码 `ParameterBounds` / `ParseParameterBounds`（V-33.P2，ADR-046 D1）。**旧四类语义与编码不变**：`Snapshot.Hash` 对旧四类快照的输出与 `v0.10.1` 逐字节一致（`risk/snapshot_test.go` 的 `14ecab86…` 向量未改）。
+- `engine`：`RunSpecInput` 新增可选 `StrategyManifestHash`（V-29.P4）。**空值不写帧**，历史 `run_spec_hash` 逐字节不变（ADR-047 D2）。
+- `conformance`：`cases.json` 新增 `marketbar_shape` / `feature_key_shape` 两类语料，断言在 `conformance/marketbar_test.go`（V-28.P6）。
+- 登记面：`docs/API.md` 机器核对区补 183 行，`docs/api-surface.txt` 由 `check_surface_freeze -update` 重生成。
+- 裁决留痕：`docs/TASKS.md` 2026-11-30 的「本仓不新立单」按 2026-12-01 `v2-0-implementation-design.md` §2.2 W0 施工单执行（≥2 消费仓共用的形状才进本仓），见该文件 VR-28 条。
+
 
 ## [v0.10.0] - 2026-11-11
 

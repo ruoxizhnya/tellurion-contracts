@@ -47,13 +47,41 @@ dataprotocol/DataTypeTopList = "top_list"
 dataprotocol/UnifiedDataPoint struct{Symbol string; TradeTime time.Time; Source string; DataType string; Data map[string]interface{}; IngestTime time.Time; VisibleAt time.Time}
 dataprotocol/UnifiedDataPoint.DeduplicateKey() string
 dataprotocol/UnifiedDataPoint.ToJSON() ([]byte, error)
+domain/(*ContractRegistry).CheckUpgrade(string, ContractVersion) Compatibility
+domain/(*ContractRegistry).Declare(ContractDescriptor) error
+domain/(*FeatureCatalog).Entries() []FeatureCatalogEntry
+domain/(*FeatureCatalog).Lookup(string) (FeatureCatalogEntry, bool)
+domain/(*FeatureCatalog).Register(FeatureCatalogEntry) error
 domain/BacktestResult struct{StartDate time.Time; EndDate time.Time; TotalReturn float64; AnnualReturn float64; SharpeRatio float64; SortinoRatio float64; MaxDrawdown float64; MaxDrawdownDate time.Time; WinRate float64; TotalTrades int; WinTrades int; LoseTrades int; AvgHoldingDays float64; CalmarRatio float64; PortfolioValues []PortfolioValue; Trades []Trade; UniverseMaxSize *int; InvalidReasons []string}
 domain/BuiltinFactorHypotheses []FactorHypothesis
+domain/CheckCompatibility(ContractKind, ContractVersion, ContractVersion) Compatibility
+domain/Compatibility struct{Compatible bool; Breaking bool; Reason string}
+domain/ContractDescriptor struct{Name string; Kind ContractKind; Version ContractVersion}
+domain/ContractKind string
+domain/ContractKind.String() string
+domain/ContractKind.Valid() bool
+domain/ContractKindCore ContractKind
+domain/ContractKindDynamic ContractKind
+domain/ContractRegistry struct{declared map[string]ContractDescriptor}
+domain/ContractVersion struct{Major int; Minor int}
+domain/ContractVersion.Compare(ContractVersion) int
+domain/ContractVersion.String() string
+domain/DType string
+domain/DType.String() string
+domain/DType.Valid() bool
+domain/DTypeBool DType
+domain/DTypeFloat64 DType
+domain/DTypeInt64 DType
+domain/DTypeOf() (DType, error)
+domain/DTypeString DType
+domain/DTypeTime DType
 domain/Direction string
 domain/DirectionClose Direction
 domain/DirectionHold Direction
 domain/DirectionLong Direction
 domain/DirectionShort Direction
+domain/EvidenceRef struct{Source string; Dataset string; Key string; AsOf string; ContentHash string}
+domain/EvidenceRef.Validate() error
 domain/FactorContractLiabilityRatio FactorType
 domain/FactorGrossMarginTrend FactorType
 domain/FactorGrowth FactorType
@@ -72,11 +100,46 @@ domain/FactorSourceSupplyChain = "supply_chain"
 domain/FactorType string
 domain/FactorValue FactorType
 domain/FactorVolatility FactorType
+domain/FeatureCatalog struct{entries map[string]FeatureCatalogEntry}
+domain/FeatureCatalogEntry struct{Name string; DType DType; Unit string; Owner string; VisibleAtRule string; Version int; Lifecycle FeatureLifecycle}
+domain/FeatureKey.DType() DType
+domain/FeatureKey.IsZero() bool
+domain/FeatureKey.Name() string
+domain/FeatureKey.Owner() string
+domain/FeatureKey.Unit() string
+domain/FeatureKey.Version() int
+domain/FeatureKey.VisibleAtRule() string
+domain/FeatureKeySpec struct{Name string; Unit string; Owner string; VisibleAtRule string; Version int}
+domain/FeatureKey[T any] struct{name string; dtype DType; unit string; owner string; visibleAtRule string; version int}
+domain/FeatureLifecycle string
+domain/FeatureLifecycle.String() string
+domain/FeatureLifecycle.Valid() bool
+domain/FeatureLifecycleActive FeatureLifecycle
+domain/FeatureLifecycleDeprecated FeatureLifecycle
+domain/FeatureLifecycleRegistered FeatureLifecycle
+domain/FeatureLifecycleRetired FeatureLifecycle
+domain/IntentEnvelope struct{Hypothesis string; Rationale string; ParamPackage ParamPackageRef; TargetPortfolio []TargetHolding; Constraints map[string]any; EvidenceRefs []EvidenceRef}
+domain/IntentEnvelope.Validate() error
 domain/MacroSeries struct{Indicator string; Freq string; ObsDate time.Time; Value float64; Unit string; Source string; AsOf time.Time}
 domain/MarketActivity struct{Symbol string; TradeDate time.Time; TurnoverRate *float64; TurnoverRateF *float64; VolumeRatio *float64; Source string; AsOf time.Time}
 domain/MarketRegime struct{Trend string; Volatility string; Sentiment float64; Timestamp time.Time}
+domain/NewContractRegistry() *ContractRegistry
+domain/NewFeatureCatalog() *FeatureCatalog
+domain/NewFeatureKey(FeatureKeySpec) (FeatureKey[T], error)
+domain/NewTimedValue(time.Time, time.Time, T) (TimedValue[T], error)
+domain/ParamPackageRef struct{ID string; VersionHash string}
+domain/ParseContractVersion(string) (ContractVersion, error)
 domain/ParseFactorType(string) (FactorType, bool)
 domain/PortfolioValue struct{Date time.Time; TotalValue float64; Cash float64; Positions float64}
+domain/RegisterKey(*FeatureCatalog, FeatureKey[T], FeatureLifecycle) error
+domain/Resolve(*FeatureCatalog, string) (FeatureKey[T], error)
+domain/TargetHolding struct{Symbol string; Weight float64}
+domain/TimedValue.EventTime() time.Time
+domain/TimedValue.IsZero() bool
+domain/TimedValue.KnowledgeTime() time.Time
+domain/TimedValue.Value() T
+domain/TimedValue.VisibleBy(time.Time) bool
+domain/TimedValue[T any] struct{eventTime time.Time; knowledgeTime time.Time; value T}
 domain/Trade struct{ID string; Symbol string; Direction Direction; Quantity float64; Price float64; Commission float64; TransferFee float64; StampTax float64; Timestamp time.Time; PendingQty float64; FilledQty float64}
 domain/UndefinedMetric struct{Metric string; Reason string}
 domain/UndefinedMetricNames([]UndefinedMetric) []string
@@ -85,9 +148,32 @@ domain/WalkForwardReport struct{StrategyID string; Universe string; Windows []*W
 domain/WalkForwardReport.MarshalJSON() ([]byte, error)
 domain/WalkForwardResult struct{WindowIndex int; TrainStart string; TrainEnd string; TestStart string; TestEnd string; TrainResult *BacktestResult; TestResult *BacktestResult; TrainSharpe float64; TestSharpe float64; TestReturn float64; TestMaxDrawdown float64; OOSvsTrain float64; UndefinedMetrics []UndefinedMetric}
 domain/WalkForwardResult.MarshalJSON() ([]byte, error)
+domain/market/(*MarketBar).UnmarshalJSON([]byte) error
+domain/market/(*Optional).UnmarshalJSON([]byte) error
 domain/market/AsiaShanghai = time.FixedZone("Asia/Shanghai", 8*60*60)
 domain/market/DailyVisibleAt(time.Time) time.Time
 domain/market/Dividend struct{ID int64; Symbol string; AnnDate time.Time; RecDate time.Time; PayDate time.Time; DivAmt float64; StkDiv float64; StkRatio float64; CashRatio float64}
+domain/market/Event interface{EventType func() EventType; EventTimestampUTCms func() int64; Sequence func() uint64; Validate func() error}
+domain/market/EventType string
+domain/market/EventType.String() string
+domain/market/EventType.Valid() bool
+domain/market/EventTypeFill EventType
+domain/market/EventTypeMarket EventType
+domain/market/EventTypeOrder EventType
+domain/market/EventTypeSignal EventType
+domain/market/FillEvent struct{orderID string; decisionID string; symbol string; side cdom.Direction; quantity float64; price float64; fee float64; tsUTCms int64; visibleAt time.Time; sequence uint64}
+domain/market/FillEvent.DecisionID() string
+domain/market/FillEvent.EventTimestampUTCms() int64
+domain/market/FillEvent.EventType() EventType
+domain/market/FillEvent.Fee() float64
+domain/market/FillEvent.OrderID() string
+domain/market/FillEvent.Price() float64
+domain/market/FillEvent.Quantity() float64
+domain/market/FillEvent.Sequence() uint64
+domain/market/FillEvent.Side() cdom.Direction
+domain/market/FillEvent.Symbol() string
+domain/market/FillEvent.Validate() error
+domain/market/FillEvent.VisibleAt() time.Time
 domain/market/Freq15m Frequency
 domain/market/Freq1d Frequency
 domain/market/Freq1m Frequency
@@ -110,22 +196,98 @@ domain/market/IntradayVisibleAt(time.Time, int) time.Time
 domain/market/KnownFrequencies() []Frequency
 domain/market/KnownFrequencySpecs() []FrequencySpec
 domain/market/KnownTimeSemantics() []TimeSemantics
+domain/market/MarketBar struct{tsUTCms int64; symbol string; open float64; high float64; low float64; close float64; volume float64; isTradable bool; adjustFactor float64; tradingState TradingStatus; frequency Frequency; visibleAt time.Time; priceUnit PriceUnit; volumeUnit VolumeUnit}
+domain/market/MarketBar.AdjustFactor() float64
+domain/market/MarketBar.Close() float64
+domain/market/MarketBar.Frequency() Frequency
+domain/market/MarketBar.High() float64
+domain/market/MarketBar.IsTradable() bool
+domain/market/MarketBar.Low() float64
+domain/market/MarketBar.MarshalJSON() ([]byte, error)
+domain/market/MarketBar.Open() float64
+domain/market/MarketBar.PriceUnit() PriceUnit
+domain/market/MarketBar.Symbol() string
+domain/market/MarketBar.TimestampUTCms() int64
+domain/market/MarketBar.TradingStatus() TradingStatus
+domain/market/MarketBar.VisibleAt() time.Time
+domain/market/MarketBar.VisibleBy(time.Time) bool
+domain/market/MarketBar.Volume() float64
+domain/market/MarketBar.VolumeUnit() VolumeUnit
+domain/market/MarketBarFields struct{TimestampUTCms int64; Symbol string; Open float64; High float64; Low float64; Close float64; Volume float64; IsTradable bool; AdjustFactor float64; TradingStatus TradingStatus; Frequency Frequency; VisibleAt time.Time; PriceUnit PriceUnit; VolumeUnit VolumeUnit}
+domain/market/MarketEvent struct{bar MarketBar; sequence uint64}
+domain/market/MarketEvent.Bar() MarketBar
+domain/market/MarketEvent.EventTimestampUTCms() int64
+domain/market/MarketEvent.EventType() EventType
+domain/market/MarketEvent.Sequence() uint64
+domain/market/MarketEvent.Validate() error
+domain/market/Missing() Optional[T]
+domain/market/NewFillEvent(string, string, string, cdom.Direction, float64, float64, float64, int64, time.Time, uint64) (FillEvent, error)
+domain/market/NewMarketBar(MarketBarFields) (MarketBar, error)
+domain/market/NewMarketEvent(MarketBar, uint64) (MarketEvent, error)
+domain/market/NewOrderEvent(string, string, string, cdom.Direction, float64, Optional[float64], int64, time.Time, uint64) (OrderEvent, error)
+domain/market/NewSignalEvent(string, int64, time.Time, float64, string, uint64) (SignalEvent, error)
 domain/market/OHLCV struct{Symbol string; Date time.Time; Open float64; High float64; Low float64; Close float64; Volume float64; Turnover float64; TradeDays int; Frequency Frequency; VisibleAt time.Time; LimitUp bool; LimitDown bool}
 domain/market/OHLCV.VisibleBy(time.Time) bool
+domain/market/Optional.Get() (T, bool)
+domain/market/Optional.MarshalJSON() ([]byte, error)
+domain/market/Optional.Present() bool
+domain/market/Optional.String() string
+domain/market/Optional[T any] struct{value T; present bool}
+domain/market/OrderEvent struct{orderID string; decisionID string; symbol string; side cdom.Direction; quantity float64; limitPrice Optional[float64]; tsUTCms int64; visibleAt time.Time; sequence uint64}
+domain/market/OrderEvent.DecisionID() string
+domain/market/OrderEvent.EventTimestampUTCms() int64
+domain/market/OrderEvent.EventType() EventType
+domain/market/OrderEvent.LimitPrice() Optional[float64]
+domain/market/OrderEvent.OrderID() string
+domain/market/OrderEvent.Quantity() float64
+domain/market/OrderEvent.Sequence() uint64
+domain/market/OrderEvent.Side() cdom.Direction
+domain/market/OrderEvent.Symbol() string
+domain/market/OrderEvent.Validate() error
+domain/market/OrderEvent.VisibleAt() time.Time
 domain/market/ParseFrequency(string) (Frequency, error)
 domain/market/ParseFrequencySpec(string) (FrequencySpec, error)
 domain/market/ParseTimeSemantics(string) (TimeSemantics, error)
+domain/market/PriceUnit string
+domain/market/PriceUnit.String() string
+domain/market/PriceUnit.Valid() bool
+domain/market/PriceUnitCNYPerShare PriceUnit
+domain/market/PriceUnitIndexPoint PriceUnit
 domain/market/Provider interface{GetOHLCV func(context.Context, string, time.Time, time.Time) ([]OHLCV, error); GetFundamental func(context.Context, string, time.Time) (*Fundamental, error); GetStocks func(context.Context, string) ([]Stock, error); GetLatestPrice func(context.Context, string) (float64, error); GetIndexConstituents func(context.Context, string) ([]string, error)}
+domain/market/SignalEvent struct{symbol string; tsUTCms int64; visibleAt time.Time; targetWeight float64; reason string; sequence uint64}
+domain/market/SignalEvent.EventTimestampUTCms() int64
+domain/market/SignalEvent.EventType() EventType
+domain/market/SignalEvent.Reason() string
+domain/market/SignalEvent.Sequence() uint64
+domain/market/SignalEvent.Symbol() string
+domain/market/SignalEvent.TargetWeight() float64
+domain/market/SignalEvent.Validate() error
+domain/market/SignalEvent.VisibleAt() time.Time
+domain/market/Some(T) Optional[T]
 domain/market/Split struct{ID int64; Symbol string; TradeDate time.Time; AnnDate time.Time; StkDivRatio float64; CashDivRatio float64; Currency string}
 domain/market/Stock struct{Symbol string; Name string; Exchange string; Industry string; MarketCap float64; ListDate time.Time; Status string; DelistDate *time.Time}
 domain/market/TimeSemantics string
 domain/market/TimeSemantics.RequiresExpression() bool
 domain/market/TimeSemantics.String() string
 domain/market/TimeSemantics.Valid() bool
+domain/market/TradingStatus string
+domain/market/TradingStatus.String() string
+domain/market/TradingStatus.Tradable() bool
+domain/market/TradingStatus.Valid() bool
+domain/market/TradingStatusDelisted TradingStatus
+domain/market/TradingStatusLimitDown TradingStatus
+domain/market/TradingStatusLimitUp TradingStatus
+domain/market/TradingStatusSuspended TradingStatus
+domain/market/TradingStatusTrading TradingStatus
 domain/market/VisibleAfterClose TimeSemantics
 domain/market/VisibleCustom TimeSemantics
 domain/market/VisibleNextOpen TimeSemantics
 domain/market/VisibleOnAnnouncementDay TimeSemantics
+domain/market/VolumeUnit string
+domain/market/VolumeUnit.String() string
+domain/market/VolumeUnit.Valid() bool
+domain/market/VolumeUnitLot VolumeUnit
+domain/market/VolumeUnitShare VolumeUnit
 engine/(*Canonical).Float(string, float64) *Canonical
 engine/(*Canonical).Hex() (string, error)
 engine/(*Canonical).Int(string, int64) *Canonical
@@ -309,7 +471,7 @@ engine/PriceLimitConfig struct{Normal float64; ST float64; STBefore float64; New
 engine/ResolveFillTiming(string) (FillTiming, error)
 engine/ResolveRunTarget(*MarketRouter, string, string) (string, error)
 engine/ResolveScope(HostAbiVersion, StrategyScope) (StrategyScope, error)
-engine/RunSpecInput struct{Start time.Time; End time.Time; InitialCapital float64; RiskFreeRate float64; StrategyArtifactHash string; StrategyVersionHash string; StrategyParamsEffective map[string]any; StockPool []string; IndexCode string; Universe []string; Frequency string; FillTiming FillTiming; Kernel string; EngineVersion string; Fees map[string]float64; Slippage float64; CostModel string; LotSize int64; TPlus string; PriceLimitRule string; RiskRulesHash string; DatasetSnapshotHash string; AdjustmentAnchorDigests []string; Seed int64}
+engine/RunSpecInput struct{Start time.Time; End time.Time; InitialCapital float64; RiskFreeRate float64; StrategyArtifactHash string; StrategyVersionHash string; StrategyParamsEffective map[string]any; StrategyManifestHash string; StockPool []string; IndexCode string; Universe []string; Frequency string; FillTiming FillTiming; Kernel string; EngineVersion string; Fees map[string]float64; Slippage float64; CostModel string; LotSize int64; TPlus string; PriceLimitRule string; RiskRulesHash string; DatasetSnapshotHash string; AdjustmentAnchorDigests []string; Seed int64}
 engine/RunSpecInput.Hash() (string, error)
 engine/RunSpecInput.MustHash() string
 engine/ScopeMarket StrategyScope
@@ -355,7 +517,11 @@ risk/ErrInvalidRuleType = errors.New("rule type is not in the frozen enum")
 risk/ErrInvalidScope = errors.New("scope is not in the frozen enum")
 risk/ErrSnapshotMismatch = errors.New("snapshot hash does not match content")
 risk/MaxParamsBytes = 64 << 10
+risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; StopLossMin float64; StopLossMax float64; IndustryExposureCap float64; StyleExposureCap float64; DailyTurnoverCap float64; BoundsVersion string}
+risk/ParameterBounds.Validate() error
+risk/ParseParameterBounds(json.RawMessage) (ParameterBounds, error)
 risk/RuleType string
+risk/RuleTypeParameterBounds RuleType
 risk/RuleTypePositionSizing RuleType
 risk/RuleTypeRegime RuleType
 risk/RuleTypeStopLoss RuleType
@@ -377,8 +543,21 @@ run/ChildIdempotencyKey(string, int) string
 run/ChildKeyPrefix = "parent"
 run/ChildKeySeparator = ":"
 run/ClaimView struct{RunID string; RunSpec json.RawMessage; Attempts int; MaxAttempts int; LeaseUntil *time.Time; CancelRequested bool; ParentJobID string}
+run/DataDependency struct{Dataset string; Frequency market.Frequency; MaxStalenessSeconds int64}
+run/FeatureRequirement struct{Name string; DType domain.DType; Unit string; Required bool}
+run/ParamSchema struct{Name string; Type ParamType; Min *float64; Max *float64; Required bool; Default any}
+run/ParamType string
+run/ParamType.String() string
+run/ParamType.Valid() bool
+run/ParamTypeBool ParamType
+run/ParamTypeNumber ParamType
+run/ParamTypeString ParamType
 run/ParentBatchRequest struct{BaseRunSpec json.RawMessage; Grid map[string][]json.RawMessage}
 run/ParentSubmitRequest struct{IdempotencyKey string; Kind string; Batch *ParentBatchRequest; WalkForward *ParentWalkForwardRequest}
 run/ParentWalkForwardRequest struct{BaseRunSpec json.RawMessage; Windows ParentWindows; TradingDays []string}
 run/ParentWindows struct{TrainDays int; TestDays int; StepDays int; MinTrainDays int}
 run/ProvenanceView struct{RunID string; RunSpecHash string; DatasetSnapshotHash string; RiskRulesHash string; StrategyRef string; ArtifactURI *string; ArtifactHash *string; VersionHash *string; ParamsHash string; Seed *int64; Kernel string; EngineVersion string; FillTiming string; ResultStatus *string; CreatedAt *time.Time}
+run/StrategyManifest struct{StrategyID string; Version string; Frequency market.Frequency; Universe []string; RequiredFeatures []FeatureRequirement; Params []ParamSchema; DataDependencies []DataDependency}
+run/StrategyManifest.FeatureNames() []string
+run/StrategyManifest.FeatureRequirement(string) (FeatureRequirement, bool)
+run/StrategyManifest.Validate() error
