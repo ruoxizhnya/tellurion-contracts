@@ -336,6 +336,75 @@ func TestFrozenLiterals(t *testing.T) {
 	}
 }
 
+// TestRuleTypeOptionalFamilies 钉死 V2.0 三族可选规则的取值与「可选」语义
+// （ADR-046 D1/D2）：三族都必须在 `ruleTypes` 里（否则 `Hash` 会把它们当未知
+// 类型 fail-closed 拒收），且**缺它们不影响旧四类的 ValidateScope 口径**。
+func TestRuleTypeOptionalFamilies(t *testing.T) {
+	want := map[RuleType]string{
+		RuleTypeParameterBounds:     "parameter_bounds",
+		RuleTypeGovernanceBlacklist: "governance_blacklist",
+		RuleTypeOvernightBudget:     "overnight_budget",
+	}
+	for typ, literal := range want {
+		if string(typ) != literal {
+			t.Errorf("RuleType %q != %q", string(typ), literal)
+		}
+		if _, ok := ruleTypes[typ]; !ok {
+			t.Errorf("可选族 %q 不在 ruleTypes 里 —— Snapshot.Hash 会把它当未知类型拒收", literal)
+		}
+	}
+}
+
+// TestOptionalFamiliesHashAndValidateScope 三族各一条的扩展快照：
+// 可哈希、可 Verify，且 ValidateScope 仍只要求旧四类各恰好一条。
+func TestOptionalFamiliesHashAndValidateScope(t *testing.T) {
+	hash := func(s string) string { return strings.Repeat(s, 64) }
+	families := []SnapshotRule{
+		{
+			RuleID: "ee_bounds", Revision: 1, Scope: ScopeGlobal, Type: RuleTypeParameterBounds,
+			Params:      json.RawMessage(`{"bounds_version":"pb-v1"}`),
+			VersionHash: hash("5"),
+		},
+		{
+			RuleID: "ff_blacklist", Revision: 1, Scope: ScopeGlobal, Type: RuleTypeGovernanceBlacklist,
+			Params:      json.RawMessage(`{"list_id":"gl-1","list_version_hash":"abc","as_of":"2026-12-01","source_policy":"announcement"}`),
+			VersionHash: hash("6"),
+		},
+		{
+			RuleID: "gg_overnight", Revision: 1, Scope: ScopeGlobal, Type: RuleTypeOvernightBudget,
+			Params:      json.RawMessage(`{"threshold_set_version":"ov-v1","exposure_cap_multiplier":0.5,"leverage_cap":1,"conservative_default":true}`),
+			VersionHash: hash("7"),
+		},
+	}
+	legacy := Snapshot{Rules: legacyRules()}
+	legacyHash, err := legacy.Hash()
+	if err != nil {
+		t.Fatalf("旧四类快照 hash 报错: %v", err)
+	}
+
+	extended := Snapshot{Rules: append(legacyRules(), families...)}
+	extendedHash, err := extended.Hash()
+	if err != nil {
+		t.Fatalf("三族齐备的快照必须可哈希，得到 %v", err)
+	}
+	if extendedHash == legacyHash {
+		t.Fatal("新增规则未进入 hash（同快照不同内容却同 hash）")
+	}
+	extended.RiskRulesHash = extendedHash
+	if err := extended.Verify(); err != nil {
+		t.Fatalf("三族快照 Verify 报错: %v", err)
+	}
+	if err := extended.ValidateScope(ScopeGlobal); err != nil {
+		t.Fatalf("ValidateScope 只校验旧四类，三族存在时应通过，得到 %v", err)
+	}
+
+	// 新族不得顶替旧四类：缺 take_profit 仍然必须拒。
+	missing := Snapshot{Rules: append(legacyRules()[:3], families...)}
+	if err := missing.ValidateScope(ScopeGlobal); !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("旧四类缺一条必须拒绝（新族不得顶替），得到 %v", err)
+	}
+}
+
 // TestSentinelsStayDistinct 四条哨兵互不命中（`errors.Is` 身份唯一）。
 func TestSentinelsStayDistinct(t *testing.T) {
 	all := []error{ErrInvalidRuleType, ErrInvalidScope, ErrInvalidParams, ErrSnapshotMismatch}

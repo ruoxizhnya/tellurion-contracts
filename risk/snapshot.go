@@ -48,7 +48,8 @@ const MaxParamsBytes = 64 << 10
 
 // RuleType 是冻结的规则类型枚举。旧读者遇未知类型必须 fail-closed 拒收。
 // 选中 scope 内**旧四类规则各恰好一条**；缺一类或同类多条 ⇒ 拒（歧义不猜，
-// 见 Snapshot.ValidateScope）。`parameter_bounds` 等新族是**可选**规则
+// 见 Snapshot.ValidateScope）。`parameter_bounds` / `governance_blacklist` /
+// `overnight_budget` 三族新规则是**可选**规则
 // （ADR-046 D1）：至多一条/类/scope，缺失不破坏 ValidateScope。
 // 新增类型 = MINOR；改既有取值的语义 = breaking。
 type RuleType string
@@ -68,14 +69,28 @@ const (
 	// 缺它不影响 ValidateScope —— 但缺它时裁剪器必须拒绝执行
 	// （「裁剪规则缺失即拒绝执行」，V-33.P6）。
 	RuleTypeParameterBounds RuleType = "parameter_bounds"
+	// RuleTypeGovernanceBlacklist 治理黑名单规则（V-31.P2 / ADR-046 D1）。
+	//
+	// **可选**族，至多一条/scope。params 的关键字段是 `list_id` /
+	// `list_version_hash` / `as_of` / `source_policy`；名单条目本身按
+	// `list_version_hash` 内容寻址，**不在快照里内联全量标的**。
+	RuleTypeGovernanceBlacklist RuleType = "governance_blacklist"
+	// RuleTypeOvernightBudget 隔夜风险预算规则（V-32.P2 / ADR-046 D1）。
+	//
+	// **可选**族，至多一条/scope。params 的关键字段是 `threshold_set_version` /
+	// `exposure_cap_multiplier` / `leverage_cap` / `conservative_default`；
+	// 缺数据时按 `conservative_default` 默认降仓，**不是放行**。
+	RuleTypeOvernightBudget RuleType = "overnight_budget"
 )
 
 var ruleTypes = map[RuleType]struct{}{
-	RuleTypePositionSizing:  {},
-	RuleTypeStopLoss:        {},
-	RuleTypeRegime:          {},
-	RuleTypeTakeProfit:      {},
-	RuleTypeParameterBounds: {},
+	RuleTypePositionSizing:      {},
+	RuleTypeStopLoss:            {},
+	RuleTypeRegime:              {},
+	RuleTypeTakeProfit:          {},
+	RuleTypeParameterBounds:     {},
+	RuleTypeGovernanceBlacklist: {},
+	RuleTypeOvernightBudget:     {},
 }
 
 // Scope 是规则的适用范围。进程级策略源的选择顺序是 `global` → `strategy`
