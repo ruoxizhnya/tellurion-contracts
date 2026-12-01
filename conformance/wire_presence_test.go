@@ -117,6 +117,16 @@ var requiredScalarFields = map[string]scalarRule{
 	"run.DataDependency":            {reason: "数据依赖必须有新鲜度阈值（0 表示不容忍陈旧）", fields: []string{"MaxStalenessSeconds"}},
 	"dataprotocol.UnifiedDataPoint": {reason: "归属时刻与落库时刻由调用方注入，必填；可见时刻已改指针", fields: []string{"TradeTime", "IngestTime"}},
 
+	"run.PurgeEmbargoSpec": {
+		reason: "隔离带两项必填：单项 0 是合法取值（另一项 >0 即成立），合计 0 由 Validate 拒；缺键解成 0 与显式 0 同义",
+		fields: []string{"PurgeDays", "EmbargoDays"},
+	},
+	"run.LockedFold": {reason: "折号必填（从 1 起，与顺序一一对应）；日期是字符串不在本守卫范围", fields: []string{"Fold"}},
+	"run.WindowParams": {
+		reason: "锁档里存的是**解析后**的生效值：四个参数恒有值且 > 0，不存在「未提供」（请求侧的 *int 三态在 ParentWindows / WalkForwardParams）",
+		fields: []string{"TrainDays", "TestDays", "StepDays", "MinTrainDays"},
+	},
+
 	"evidence.ShadowComparisonPayload": {
 		reason: "影子对照结论的条数必填：metrics_total > 0、metrics_failed ∈ [0, metrics_total]，0 条未达标是合法结论",
 		fields: []string{"MetricsTotal", "MetricsFailed"},

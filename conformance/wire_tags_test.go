@@ -107,6 +107,10 @@ func wireRoots() []reflect.Type {
 		reflect.TypeOf(run.ParentBatchRequest{}),
 		reflect.TypeOf(run.ParentWalkForwardRequest{}),
 		reflect.TypeOf(run.ParentWindows{}),
+		// 测试窗锁的签发 / 复判载荷（`v0.24.0`，V-27.P3）：请求 + 回执入根，
+		// `OOSLock` / `LockedFold` / `WindowParams` / `PurgeEmbargoSpec` 由闭包带出。
+		reflect.TypeOf(run.WindowLockRequest{}),
+		reflect.TypeOf(run.WindowLockResponse{}),
 		reflect.TypeOf(run.StrategyManifest{}),
 		reflect.TypeOf(run.FeatureRequirement{}),
 		reflect.TypeOf(run.ParamSchema{}),

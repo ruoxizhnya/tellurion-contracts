@@ -139,6 +139,9 @@ func TestParentSubmitRequest_MatchesOrchestrationEncoding(t *testing.T) {
 			want: `{"idempotency_key":"analysis-sensitivity:report-1","kind":"batch","batch":{"base_run_spec":{"run_id":"run-01"},"grid":{"lookback":[20,30]}},"walkforward":null}`,
 		},
 		{
+			// 不带 `purge_embargo` 的旧报文：`v0.24.0` 起该字段必填，但**编码**上
+			// 缺省时不出现该键（omitempty），所以编排仓升 pin 之前的字节仍逐字节一致。
+			// 带隔离带的字节见 `windowlock_test.go`。
 			name: "walkforward",
 			in: run.ParentSubmitRequest{
 				IdempotencyKey: "wf:1",

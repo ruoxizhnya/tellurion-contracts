@@ -1,10 +1,13 @@
-// Package run 承载编排（orchestration）与消费方之间**已在上 wire 的三份形状**：
-// 领取到的 run（claim）、`run_artifacts` 读面（provenance）、子 run 入队请求。
+// Package run 承载编排（orchestration）与消费方之间**已在上 wire 的四份形状**：
+// 领取到的 run（claim）、`run_artifacts` 读面（provenance）、子 run 入队请求、
+// 测试窗锁的签发/复判载荷（`windowlock.go`）。
 //
-// CT-04 的判据（`docs/TASKS.md`）只有一句：把已在多仓**手写复刻**的 wire 形状
+// 前三份是 CT-04 的判据（`docs/TASKS.md`）：把已在多仓**手写复刻**的 wire 形状
 // 收成契约里的唯一实现，让 `tellurion:docs/openapi.yaml` 里那句
 // 「mirror tellurion-orchestration's provenanceView exactly … must not drift」
 // 从口头承诺变成机械判据（本包的字节级向量 + conformance 语料）。
+// 第四份是 V-27.P3 的判据（`v0.24.0`）：锁的算法只有 core 一份，但**形状**必须
+// 有唯一共享定义，否则「提交时带没带隔离带」与「回执说没说是锁定」会各自演化。
 //
 // # 冻结语义
 //
@@ -100,10 +103,36 @@ type ParentBatchRequest struct {
 //
 // `TradingDays` 是调用方传入的交易日历（`YYYY-MM-DD`，严格递增）；
 // 编排仓不自造日历。
+//
+// `PurgeEmbargo` 是训练/测试之间的泄漏隔离带（`v0.24.0` 新增，**必填**，见 `Validate`）。
+// 用 `omitempty` 是刻意的：缺键与 `null` 在本字段上同义（都是「未提供」⇒ 拒），
+// 而不带它的报文必须与 `v0.23.0` **逐字节一致** —— 已上 wire 的父作业提交字节
+// 不因新增一个必填字段而漂移（带与不带由 `Validate` 判，不由编码判）。
 type ParentWalkForwardRequest struct {
-	BaseRunSpec json.RawMessage `json:"base_run_spec"`
-	Windows     ParentWindows   `json:"windows"`
-	TradingDays []string        `json:"trading_days"`
+	BaseRunSpec  json.RawMessage   `json:"base_run_spec"`
+	Windows      ParentWindows     `json:"windows"`
+	TradingDays  []string          `json:"trading_days"`
+	PurgeEmbargo *PurgeEmbargoSpec `json:"purge_embargo,omitempty"`
+}
+
+// Validate 校验 walkforward 父作业载荷：切窗参数按 `ParentWindows` 口径，隔离带必填。
+//
+// `PurgeEmbargo` 必填（nil 即拒）是 `v0.24.0` 的语义变更：父作业切出的窗口必须真留
+// 隔离带，否则整份 WFA 报告不能当样本外证据（V-27.P2）。契约不替调用方补默认值 ——
+// 「没填」与「填了 0」在这里都是拒，且各自点名。
+//
+// 本方法此前不存在，新增它是纯加法（无调用方），不改变既有报文的行为。
+func (r ParentWalkForwardRequest) Validate() error {
+	if err := r.Windows.Validate(); err != nil {
+		return err
+	}
+	if r.PurgeEmbargo == nil {
+		return fmt.Errorf("walk_forward.purge_embargo 必填：父作业切窗必须带隔离带（purge/embargo 合计 ≥1），未提供即拒")
+	}
+	if err := r.PurgeEmbargo.Validate(); err != nil {
+		return fmt.Errorf("walk_forward.purge_embargo 非法：%w", err)
+	}
+	return nil
 }
 
 // ParentWindows 是 walkforward 的窗口切分参数。

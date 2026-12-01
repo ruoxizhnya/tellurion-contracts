@@ -7,7 +7,70 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.23.0` 已把影子对照的五项口径锁加成契约包（`shadow/`）。
+无未发版改动：`v0.24.0` 已把测试窗锁的签发 / 复判载荷收进 `run` 包（`run/windowlock.go`）。
+
+## [v0.24.0] - 2026-12-01
+
+> **状态：代码已落 `main`，tag `v0.24.0` 待推送**。未推送前下游 `go get` 不到本版
+> （core / orchestration 的 pin 也还不能升）——本节的「已发版」措辞在 tag 推上去之后才成立。
+
+MINOR 变更（纯加法，**无破坏性变更**）：**测试窗锁的签发 / 复判载荷下沉到 `run` 包**（V-27.P3）。
+触发事实：`purge_embargo` 与测试窗锁此前只在 core 的 `pkg/backtest/walkforward` 里存在
+（`LockTestWindows` / `(*OOSLock).Verify` / `PurgeEmbargoSpec`），而同一份口径在 wire 上要出现
+**三次**：编排的 walkforward 父作业提交（`purge_embargo`）、core 算法面端点的签发请求、
+以及回执里的锁档 + `oos_status` / `oos_valid`。没有任何契约形状，三处只能各写一份手抄副本 ——
+「提交时带没带隔离带」与「回执说没说是锁定」于是各自演化，漂移了也没有调用方会发现。
+
+**本版只收形状与必填判据，不收算法**：切窗、锁档、`digest` 计算与复判仍在 core 一份
+（`LockTestWindows` 里的无条件 gap 校验、`Verify` 的逐折比对都在那里）。契约层复算 digest
+会造出「契约说自洽、签发方说被改写」的第二把锁，因此 `OOSLock.Digest` 在本仓**只被当字符串搬运**。
+
+### 新增
+
+- `run.PurgeEmbargoSpec`（`purge_days` + `embargo_days`）+ `Gap()` + `Validate()`：
+  与 core `walkforward.PurgeEmbargoSpec` 同名同义同字节。负数拒；**合计 `< 1` 拒** —— 零值在锁层
+  不是「未配置」而是「没有隔离带」（能跑 ≠ 能锁，设计 V-27.P2 的失败条件）。
+- `run.LockedFold`（`fold` / `train_start` / `train_end` / `test_start` / `test_end`，日期 `2006-01-02`）。
+- `run.WindowParams`：**解析后**的切窗生效值（四个 `int`）。与请求侧 `ParentWindows` /
+  `domain.WalkForwardParams` 的 `*int` 三态刻意不同 —— 锁档里不存在「未提供」，
+  「锁定用默认」与「锁定用显式 250」本来就是同一份口径。
+- `run.OOSLock`：`walk_forward_params` + `purge_embargo` + `folds` + `digest`。
+- `run.WindowLockRequest` + `Validate()`：`trading_days`（非空）+ `walk_forward_params`（nil = 默认）+
+  `purge_embargo`（**必填**，nil 即拒）+ `test_window_lock`（`omitempty`：省略 = 签发新锁，
+  非空 = 复判既有锁；复判时隔离带同样必填，否则等于放弃判据）。
+- `run.WindowLockResponse`：`test_window_lock` + `oos_status`（`locked` / `unlocked`）+ `oos_valid` +
+  `issued_at`。两个判据由**签发方**写入，不由调用方自评。
+- `run.ParentWalkForwardRequest.PurgeEmbargo`（`*PurgeEmbargoSpec`）+ `ParentWalkForwardRequest.Validate()`：
+  父作业切窗必须带隔离带，缺失即拒。新方法此前不存在、无调用方，是纯加法。
+
+### 兼容性
+
+- **旧编码零改动**：`PurgeEmbargo` 的 tag 是 `json:"purge_embargo,omitempty"`，不带它的父作业报文与
+  `v0.23.0` **逐字节一致**（`TestParentWalkForwardRequest_LegacyBytesUnchanged` 反向钉住，
+  `run_test.go` 的既有对拍向量未改一字）。缺键与 `null` 在本字段同义（都是「未提供」⇒ 拒），
+  由 `Validate` 判，不由编码判。
+- 导出面 **620 → 630**（+10）；`docs/api-surface.txt` **11 增 1 改**，其余 608 行零改动。
+- `conformance` 的 wire 闭包新增两个根（`WindowLockRequest` / `WindowLockResponse`，带出
+  `OOSLock` / `LockedFold` / `WindowParams` / `PurgeEmbargoSpec`），`requiredScalarFields` 新增三组必填登记
+  （隔离带两项、折号、锁档四个生效参数）。
+- 本仓不 import 数据库/驱动；`run` 包仍零 I/O、零时钟、零 decode。
+
+### 发布顺序（不得反向）
+
+1. 本仓打 tag `v0.24.0` 并 push（tag 不 push ⇒ 下游 `go get` 不到，等于没发版）；
+2. **再**升 core 的 pin：算法面端点改为从本包取形状（`PurgeEmbargoSpec` / `OOSLock` / `LockedFold` /
+   `WindowParams`），签发与复判仍调 `LockTestWindows` / `Verify`，不复制算法；
+3. 最后升 orchestration 的 pin：`SplitWindows` 在 `train_end` 与 `test_start` 之间**真留 gap**、
+   父作业载荷强制 `purge_embargo`（合计 ≥1，缺失即拒）、收单时调 core 算法面端点签发锁。
+   注意 `SplitWindows` 里「首尾相接不重叠」的注释必须与代码同批改掉 —— 留着一句假注释比没有注释更糟。
+
+### 判据
+
+- `go build ./... && go vet ./... && go test ./... -count=1` 全 0；
+- `go run ./tools/check_api_surface` / `check_surface_freeze` / `check_release_matrix` / `check_contract_shape` 四条全绿；
+- `TestPurgeEmbargoSpec_FourStates`（合法 / 皆 0 / 单项负数 / 单项 0）、`TestWindowLockRequest_Validate`、
+  `TestParentWalkForwardRequest_Validate`（缺隔离带必红）、`TestWindowLockJSON_WireKeys`（键名 + 往返稳定）、
+  `TestParentWalkForwardRequest_LegacyBytesUnchanged`（旧字节不变）。
 
 ## [v0.23.0] - 2026-12-01
 
