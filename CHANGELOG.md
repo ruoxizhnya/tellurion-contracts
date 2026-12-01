@@ -7,7 +7,69 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.12.0` 已把 `arrival_price` 可选字段一次发出。
+无未发版改动：`v0.13.0` 已把本批三笔契约增量一次发出。
+
+## [v0.13.0] - 2026-12-01
+
+MINOR 发版：**本次是有意扩张，不是形状漂移**。三笔都是补契约缺口（两笔产能扩张、一笔修契约
+自身的坏 tag），旧编码与旧向量一个字没动。导出面 576 → **583**（+7 个符号）。
+
+**历史不变**：`DomainSnapshotHash` 仍是 `tellurion.risk_snapshot_hash.v1`，
+`TestGoldenVector_SnapshotHash` 的 `14ecab86…`、`risk/parameter_bounds_test.go` 的
+`873523e7…`（旧四类 + `parameter_bounds` 必填 8 键）与 `broker/wire_test.go` 的 13 条 wire 向量
+**全部零改动、断言未动**；`conformance/cases.json` 未改（无新跨仓语料，理由见下）。
+
+- `risk`：`parameter_bounds` 补三个**可选**熔断阈值（I-V36.P2 / ADR-046 D5，**不新增第四族**）
+  —— `max_drawdown_limit` / `daily_loss_limit`（`*float64`，`(0,1]`）、
+  `consecutive_loss_limit`（`*int`，`>= 1`）；新增纯函数 `ParameterBounds.MissingCircuitThresholds()`。
+  **未登记 ≠ 0**：缺键 / `null` 是 nil（消费方按保守默认并告警），显式 `0` 是非法值
+  （比例阈值的 0 = 一有亏损就熔断，与「停用」语义相反）。契约不拍默认常数值 —— 默认松紧属
+  消费侧策略。E-V36-1 的 contracts 腿判据 `go test ./risk -run TestCircuitParams` 本次成立。
+- `risk`：新增 `BlacklistList.Hash()` —— 名单内容 `list_version_hash` 的**唯一**规范化编码
+  （`symbol` 升序 → 固定字段序 JSON、三个时间折 UTC → 长度前缀帧；域标签
+  `tellurion.risk_blacklist_list.v1` 逐字节冻结），配套 `BlacklistEntry` / `BlacklistList` /
+  `BlacklistStatusActive` / `BlacklistStatusRemoved`。此前这份编码只有 core 一侧实现，
+  risk 侧只校验 64 位小写 hex 格式 ⇒ 两支产出/校验方只要时区表示、条目顺序或字段序差一点，
+  哈希就静默对不上，而两边各自的用例都会绿。黄金向量 `c25143ab…` 由 core 现实现实测取得
+  （仓外临时模块调 `tellurion/pkg/risk.BlacklistList.Hash()`，退出码 0），**不是按本仓反推**。
+- `domain`：`WalkForwardParams` 四个字段补 json tag `train_days` / `test_days` / `step_days` /
+  `min_train_days`（不带 `omitempty`）。此前无 tag ⇒ `encoding/json` 只做字段名大小写不敏感
+  匹配、不认下划线，`walk_forward_params` 被**整段静默丢弃**并按 250/60/60 跑；
+  `DisallowUnknownFields` 也挡不住（它只拒结构体里完全没有的键）。core 侧曾用显式 DTO 绕开，
+  本次把契约本身修好。
+- **登记面**：`docs/API.md` §4 `risk/` 与 `domain/` 表补齐（含 7 个新符号的判据与错误语义）、
+  §5.6 增两行编码口径；`docs/api-schema.md` 新增 §3.3（熔断阈值三态 / 名单 hash 编码口径 /
+  `walk_forward_params` 键名）；`docs/api-surface.txt` 由 `check_surface_freeze -update` 重生成，
+  `git diff --numstat` = `8 / 1`（1 行 `ParameterBounds` 结构体指纹改写 + 7 个新增符号 + 1 行新指纹）。
+- **四条约守卫实测**（2026-12-01，本机）：`check_api_surface` 583/583 ✅、
+  `check_surface_freeze` 572 行 = 572 ✅、`check_contract_shape` 0 项 ✅、
+  `check_release_matrix` 0 项 ✅；`go build ./... && go vet ./... && go test ./... -count=1` 全 0。
+
+### 为什么没有新语料
+
+`conformance/cases.json` 是**三侧同测**的跨仓语料（契约 / core / agent 各自解析同一份）。
+本批两个编码的消费方都不是这三侧：名单 hash 的校验方是 core `pkg/risk` 与 risk 服务，
+熔断阈值的消费方同样是 core `pkg/risk`；把它们塞进 `cases.json` 只会让 core/agent 的加载腿
+多出一条它们并不消费的用例。**真正的对拍腿**是两处跨仓证据：名单 hash 的黄金向量直接取自
+core 现实现，`parameter_bounds` 的旧编码向量（`873523e7…`）钉住「必填 8 键结果不变」。
+
+### 下游影响与 pin 链
+
+- 纯加法 + 一处 tag 修正，**无编译破坏**：消费仓升 pin 即可用。
+- **顺序是硬约束，先升读侧再产报文**（严格解码会拒未知字段；ADR-046 D2）：
+  1. **先升读侧**：`tellurion`（core 的 `pkg/risk` 解析 `parameter_bounds` / 名单 hash 校验；
+     `cmd/analysis` 读 `walk_forward_params`）与 `tellurion-risk`（`internal/rule` 的规则解析侧、
+     名单写入前的自校验）先升到 `v0.13.0`；
+  2. **后产报文/快照**：risk 侧产含熔断阈值的 `parameter_bounds` 规则与带 `list_version_hash`
+     的名单；core 侧产 snake_case 的 WFA 请求与 `test_window_lock`。
+- 仓序沿用本仓约定：**data → agent → core**，`risk` / `broker` / `orchestration` / `strategy`
+  各自独立提交；未升 pin 的仓按 `v0.12.0` 读同一份报文不受影响（旧读者遇新键 fail-closed，
+  表现为「规则不可用」而不是「降级放行」）。
+- ⚠️ **读侧一处形态变化（如实登记）**：`WalkForwardParams` 的 marshal 键名由 `TrainDays` 形态
+  改为 `train_days`。此前落盘 / 回传的 `test_window_lock` 报文在新版本下四个参数会解成 0，
+  `OOSLock.Verify` 的 `digest` 比对会**报错拒跑**（不会静默按默认值跑）。需要保留旧锁档的部署，
+  应在升级前重新签发锁。
+- 发版前四条护栏全绿；`conformance/release_tag_test.go` 要求新 tag 里带 `conformance/cases.json`（本 tag 已带）。
 
 ## [v0.12.0] - 2026-12-01
 

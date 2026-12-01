@@ -2,7 +2,7 @@
 
 > 5 分钟了解本服务：[SERVICE.md](SERVICE.md)
 
-> module: `github.com/ruoxizhnya/tellurion-contracts` ｜ 状态：**S1 落码已完成（QT-05 ③-①，2026-10-22：`fees` / `domain/market` / `domain` / `engine/` 四个包，当时 429 个导出符号）／已发版至 `v0.10.0`（2026-11-11，CT-06-A / CT-06-B / CT-06-ALIAS-EXIT 三笔破坏性导出面收缩 + `risk/` 同步 scope 契约纯加法，导出面 387）**（此前 `v0.9.0`（2026-11-07）：CT-05 新增 `broker/` 包，427→458，`main` 与 tag 已于 2026-11-08 推远端；`v0.6.0`（2026-10-24）：QT-40 X1a 新增 `dataprotocol/` 包，447→465，`main` 与 tag 已于 2026-10-25 推远端；`v0.5.0` 同日：QT-22 `version_hash` canonical 六项，443→447；`v0.4.0` 同日：QT-20 参数投递入口 + QT-41b ④ 编译/资产四哨兵，439→443；2026-10-23 一天四版：`v0.1.0` S2-b 首版 → `v0.1.1` 把 `conformance/` 语料打进 tag → `v0.2.0` 429→435 → `v0.3.0` 435→439，QT-10 三类执行错误哨兵）**
+> module: `github.com/ruoxizhnya/tellurion-contracts` ｜ 状态：**S1 落码已完成（QT-05 ③-①，2026-10-22：`fees` / `domain/market` / `domain` / `engine/` 四个包，当时 429 个导出符号）／已发版至 `v0.13.0`（2026-12-01，**有意扩张**：`parameter_bounds` 补熔断可选阈值（I-V36.P2）+ 名单内容 `list_version_hash` 规范化编码下沉 + `WalkForwardParams` 补 snake_case json tag，导出面 576 → 583；旧编码与既有向量零改动）**（此前 `v0.12.0`（2026-12-01）：`broker/` 两结构各加可选 `arrival_price`，导出面 576；`v0.11.0`（2026-12-01）：V2.0 W0 契约增量 + `risk` 三族齐备，391 → 576；`v0.10.0`（2026-11-11，CT-06-A / CT-06-B / CT-06-ALIAS-EXIT 三笔破坏性导出面收缩 + `risk/` 同步 scope 契约纯加法，导出面 387）**（此前 `v0.9.0`（2026-11-07）：CT-05 新增 `broker/` 包，427→458，`main` 与 tag 已于 2026-11-08 推远端；`v0.6.0`（2026-10-24）：QT-40 X1a 新增 `dataprotocol/` 包，447→465，`main` 与 tag 已于 2026-10-25 推远端；`v0.5.0` 同日：QT-22 `version_hash` canonical 六项，443→447；`v0.4.0` 同日：QT-20 参数投递入口 + QT-41b ④ 编译/资产四哨兵，439→443；2026-10-23 一天四版：`v0.1.0` S2-b 首版 → `v0.1.1` 把 `conformance/` 语料打进 tag → `v0.2.0` 429→435 → `v0.3.0` 435→439，QT-10 三类执行错误哨兵）**
 
 跨仓唯一缝隙：**port 接口 · DTO/值对象（含 domain）· 四个引擎契约 · 哨兵错误 · abi 常量**。所有跨边界的东西只能住这里。
 
@@ -83,7 +83,8 @@ go run ./tools/check_pr_body          # 仅 PR 事件用（stdin 传 PR 正文�
 <!-- matrix:begin -->
 | 契约版本 | 状态 | 支持的 core（`tellurion`） | 支持的 agent（`tellurion-agent`） |
 |---|---|---|---|
-| `v0.12` | 已发版（2026-12-01，`broker/` 解 `BROKER-V17-ARRIVAL-PRICE-PASSTHROUGH` 的契约腿；纯加法，导出面 **576** 不变）。`OrderRequest` / `OrderState` 各加**可选** `arrival_price`（`*float64` + `omitempty`：缺键 / `null` = 未覆盖，显式 `0` 与「未提供」可区分但 0 不是合法到达价，**禁止用 0 冒充**）。缺省该字段时 wire 字节与 `v0.11.0` 逐字节一致（`broker/wire_test.go` 零改动）、`docs/api-surface.txt` 只动 2 行结构体指纹；`14ecab86…` golden 向量零改动。**读侧需先升 pin 再产带该键的报文**（严格解码会拒未知字段） | 未切（2026-12-01 实测仍 pin `v0.11.0`；升 pin 归 core 的账本消费单） | 未切（2026-12-01 实测仍 pin `v0.11.0`；agent 无消费点，随 core 同批升） |
+| `v0.13` | 已发版（2026-12-01，**本次是有意扩张**：三笔契约缺口补齐；纯加法 + 一处 tag 修正，导出面 **576 → 583**）。`risk` 的 `parameter_bounds` 补三个**可选**熔断阈值（`max_drawdown_limit` / `daily_loss_limit` / `consecutive_loss_limit`，I-V36.P2，**不新增第四族**）+ `MissingCircuitThresholds()`；新增 `BlacklistList.Hash()`（名单内容 `list_version_hash` 的唯一规范化编码，域标签 `tellurion.risk_blacklist_list.v1`）；`domain.WalkForwardParams` 补 snake_case json tag（无 tag 时 `walk_forward_params` 会被整段静默丢弃）。旧编码零变化：`14ecab86…` / `873523e7…` / broker 13 条 wire 向量全部零改动 | 未切（2026-12-01 实测 pin `v0.12.0`；升 pin 归 core 的 `pkg/risk` 与 `cmd/analysis` 单，**读侧先行**） | 未切（2026-12-01 实测 pin `v0.11.0`；随 core 同批升） |
+| `v0.12` | 已发版（2026-12-01，`broker/` 解 `BROKER-V17-ARRIVAL-PRICE-PASSTHROUGH` 的契约腿；纯加法，导出面 **576** 不变）。`OrderRequest` / `OrderState` 各加**可选** `arrival_price`（`*float64` + `omitempty`：缺键 / `null` = 未覆盖，显式 `0` 与「未提供」可区分但 0 不是合法到达价，**禁止用 0 冒充**）。缺省该字段时 wire 字节与 `v0.11.0` 逐字节一致（`broker/wire_test.go` 零改动）、`docs/api-surface.txt` 只动 2 行结构体指纹；`14ecab86…` golden 向量零改动。**读侧需先升 pin 再产带该键的报文**（严格解码会拒未知字段） | 已切 `v0.12.0`（2026-12-01 实测；`go.mod` 命中） | 未切（2026-12-01 实测 pin `v0.11.0`；agent 无消费点，随 core 同批升） |
 | `v0.11` | 已发版（2026-12-01，V2.0 W0 契约增量 + W1-01 三族齐备；纯加法，导出面 **576**）。`risk` 的 `RuleType` 增 `parameter_bounds` / `governance_blacklist` / `overnight_budget` 三族**可选**规则，旧四类语义与 `tellurion.risk_snapshot_hash.v1` 域标签一字未动（golden 向量 `14ecab86…` 零改动）。pin 链实测（2026-12-01）：data `8ffb707` / agent `22480f6` / core `a284ebc` / risk `ee83fc4` / broker `201928b` / orchestration `f67d5ab` / strategy `2a70445` 七仓已切并 push | 已切 `v0.11.0`（2026-12-01，`a284ebc`；`go mod graph` 实测命中；全量测试仅 e2e 两条环境腿红，已用旧 pin 复跑证实升级前同样红） | 已切 `v0.11.0`（2026-12-01，`22480f6`；由伪版本改回正式 tag） |
 | `v0.10` | 已发版（2026-11-11，CT-06-A + CT-06-B + CT-06-ALIAS-EXIT 三笔破坏性导出面收缩 + `risk/` 同步 scope 契约；导出面 387）。**破坏性**：删 6 个 market 根别名、60 个 core-only 根名迁回 `tellurion:pkg/domain`、删 `domain.BuiltinHypothesisFor`。pin 链实测（2026-11-11）：data `ac7e04f` / agent `8c8e822` / core `b368c87`+`9cfa86c` / broker `c00d9b1` / orchestration `b45a44d` / strategy `f4750b7` 六仓已切并 push | 已切 `v0.10.0`（2026-11-11，pin `b368c87` + 两处滞后测试对齐 `9cfa86c`；全量测试全绿后已 push） | 已切 `v0.10.0`（2026-11-11，`8c8e822`；`go.mod` 实测） |
 | `v0.9` | 已发版（2026-11-07，CT-05；**tag `v0.9.0` 与 `main` 已于 2026-11-08 推远端**）。`broker` 消费方 `tellurion-broker` 今天 `go.mod` 无 contracts 依赖（按裁决 #9 本轮零 contracts）⇒ 未切是**有意**，不是欠账 | 已切 `v0.9.0`（2026-11-08，裁决 #6；`go.mod` 实测） | 已切 `v0.9.0`（2026-11-08，裁决 #6；`go.mod` 实测） |
@@ -95,10 +96,10 @@ go run ./tools/check_pr_body          # 仅 PR 事件用（stdin 传 PR 正文�
 | `v0.3` | 已发版（2026-10-23） | 已切 `v0.3.0`（core `go.mod` 2026-10-24 实测） | 已切 `v0.3.0`（agent `go.mod` 2026-10-24 实测；`replace tellurion` 在册不改） |
 | `v0.2` | 已发版（2026-10-23） | `v0.2.0`（QT-62 wasm 腿随同批切 pin；QT-16 契约腿同批收编） | `v0.2.0`（`replace tellurion` 在册期间与 core 同批升） |
 | `v0.1` | 已发版（2026-10-23） | `v0.1.1`（QT-07 ⑤ 切 pin；`v0.1.0` 为 S2-b 首版） | `v0.1.1`（同批切；`replace tellurion` 在册期间与 core 同批升） |
-| `main`（未发版） | 开发基线，**不做兼容承诺**。`v0.12.0` 已发版，`main` 当前无累积未发版改动 | 已切 `v0.11.0`（`v0.12.0` 待升） | 已切 `v0.11.0`（`v0.12.0` 待升） |
+| `main`（未发版） | 开发基线，**不做兼容承诺**。`v0.13.0` 已发版，`main` 当前无累积未发版改动（`v0.13.0` 的 tag 与 `main` 同一提交） | 已切 `v0.12.0`（`v0.13.0` 待升，**读侧先行**） | 已切 `v0.11.0`（两版待升） |
 <!-- matrix:end -->
 
-首个版本 `v0.1.0` 已于 **2026-10-23** 打在 `main` 上并 push（QT-07 ③-S2-a）；`v0.1.1` 同日发出，唯一目的（PATCH 级，导出面零变化）是把 `conformance/` 语料**打进 tag** —— `v0.1.0` 打在语料落地之前，下游按它取语料必然落空。0.x 阶段按上面的规则允许 breaking，但每一处都在 `CHANGELOG.md` 留了账。使用方一律 `require` 兼容矩阵里最新那一行（今天 `v0.12.0`），**不写 `replace`**（ADR-D31 / D29 §9 C1）。
+首个版本 `v0.1.0` 已于 **2026-10-23** 打在 `main` 上并 push（QT-07 ③-S2-a）；`v0.1.1` 同日发出，唯一目的（PATCH 级，导出面零变化）是把 `conformance/` 语料**打进 tag** —— `v0.1.0` 打在语料落地之前，下游按它取语料必然落空。0.x 阶段按上面的规则允许 breaking，但每一处都在 `CHANGELOG.md` 留了账。使用方一律 `require` 兼容矩阵里最新那一行（今天 `v0.13.0`），**不写 `replace`**（ADR-D31 / D29 §9 C1）。
 
 ## 发版流程
 

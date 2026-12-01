@@ -372,7 +372,7 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `BacktestResult` | type | stable | 单次回测结果（指标 + 净值曲线 + 成交列表）。指标口径受 `tellurion:docs/SPEC.md` 冻结节约束。⚠️ **它没有也不该有 `Status`**（三值属响应层 `BacktestResponse`）。`UniverseMaxSize` 是**指针**：nil = 未评估/未知，0 = 明确为空票池（OBS-01：把未知编码成 0 会造出假红灯）；`InvalidReasons` 由引擎用 `CheckValidity` 算一次后挂上，消费方**只读不重算** |
 | `PortfolioValue` | type | stable | 净值曲线的一个点（日期 / 总市值 / 现金 / 持仓市值） |
 | `Trade` | type | stable | 成交记录（方向 / 数量 / 价格 / 三项费用 / 时间戳 / 未成交与已成交数量） |
-| `WalkForwardParams` | type | stable | 滚动窗口参数（训练 / 测试 / 步长 / 最小训练窗） |
+| `WalkForwardParams` | type | stable | 滚动窗口参数（训练 / 测试 / 步长 / 最小训练窗）。**json tag 即 wire 契约**（`v0.13.0` 补）：`train_days` / `test_days` / `step_days` / `min_train_days`，**不带 `omitempty`**（0 = 未提供，按默认口径）。此前无 tag ⇒ `encoding/json` 只做字段名大小写不敏感匹配、不认下划线，线上 snake_case 键被**整段静默丢弃**并按 250/60/60 跑（`DisallowUnknownFields` 也挡不住：它只拒结构体里完全没有的键）。判据：`domain/walkforward_json_test.go` 的 `TestWalkForwardParams_JSONTags` / `TestWalkForwardParams_EveryFieldTagged` |
 | `WalkForwardResult` | type | stable | 单窗口结果（两段回测 + Sharpe + 收益 + 回撤）。⚠️ `OOSvsTrain` 名实不符（REV-20）：当前没有参数优化步骤，它只反映「B 段相对 A 段的衰减」，**不是**过拟合度量；json tag 是历史遗留，改名 = 破坏 API |
 | `WalkForwardReport` | type | stable | 多窗口汇总（均值 / 标准差 / 通过率 / 总体是否通过）。⚠️ `OverfitScore` / `ProbNoOverfit` 同样是历史名（REV-20），当前语义是分段衰减的分档映射。**非有限指标（NaN/Inf）导出为 `null`、字段保留，并在对象上附 `undefined_metrics`**（2026-12-01 裁决，见 `CORE-WALKFORWARD-REPORT-NONFINITE`） |
 | `WalkForwardResult.MarshalJSON` | method | stable | 单窗口结果的序列化：非有限浮点写 `null`、字段保留，并登记 `undefined_metrics`（`metric` + `reason`）。不允许因指标未定义就让整份报告失败 |
@@ -693,6 +693,13 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 > （ADR-046 D1）：出现时至多一条/类/scope，缺它们不改变上面这条旧四类口径；
 > 「至多一条 + params 词典 + 版本哈希」的扩展校验在消费方（ADR-046 D2）。
 > `params` 的严格解码（未知键拒收）在消费方，冻结词典归 `tellurion-risk`；本包只做规范化与体积上限。
+>
+> **v0.13.0 是「有意扩张」，不是形状漂移**（MINOR）：`parameter_bounds` 族补三个**可选**熔断阈值
+> （I-V36.P2 / ADR-046 D5，**不新增第四族**），新增 `BlacklistList.Hash` 这份名单内容的**唯一**
+> 规范化编码（此前只有 core 一侧实现，risk 侧只校验格式）。判据 —— 旧四类与 `parameter_bounds`
+> 必填 8 键的编码一个字没动：`TestGoldenVector_SnapshotHash` 的 `14ecab86…` 与
+> `TestParameterBounds` 的 `873523e7…` 两份向量**零改动**；域标签仍是
+> `tellurion.risk_snapshot_hash.v1`（不升 v2）。
 
 | 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
 |---|---|---|---|
@@ -723,10 +730,17 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `ErrInvalidScope` | var | stable | `"scope is not in the frozen enum"` |
 | `ErrInvalidParams` | var | stable | `"rule params are invalid"` |
 | `ErrSnapshotMismatch` | var | stable | `"snapshot hash does not match content"` |
-| `ParameterBounds` | struct | stable | V2.0 W0 (see file comments and section 5) |
-| `ParameterBounds.Validate` | method | stable | — |
-| `ParseParameterBounds` | func | stable | V2.0 W0 (see file comments and section 5) |
-| `RuleTypeParameterBounds` | const | stable | — |
+| `ParameterBounds` | struct | stable | `parameter_bounds` 族的 params 形状（V-33.P2 / ADR-046 D1）。必填 8 键：`max_position_weight` / `max_leverage` / `stop_loss_min` / `stop_loss_max` / `industry_exposure_cap` / `style_exposure_cap` / `daily_turnover_cap` / `bounds_version`；**可选**三键（`v0.13.0`，I-V36.P2 / ADR-046 D5）：`max_drawdown_limit` / `daily_loss_limit`（`*float64`，`(0,1]`）、`consecutive_loss_limit`（`*int`，`>= 1`）。指针 = 三态：缺键 / `null` = **未登记**（消费方按保守默认并告警），显式 `0` 是**非法值**（比例阈值的 0 = 一有亏损就熔断，与「停用」正好相反）。键集合由 `TestParameterBoundsFrozenParamKeys` 钉死 |
+| `ParameterBounds.Validate` | method | stable | 校验边界自洽：缺 `bounds_version` / 权重类不在 `(0,1]` / 杠杆 `<1` / 止损区间倒序 / 换手 `<=0` / 熔断阈值越界 ⇒ `ErrInvalidParams`。纯函数 |
+| `ParameterBounds.MissingCircuitThresholds` | method | stable | 纯函数（`v0.13.0`）：返回**未登记**的熔断阈值键名，按冻结顺序（`max_drawdown_limit` → `daily_loss_limit` → `consecutive_loss_limit`），全登记时 `nil`。消费方据此落实「阈值缺失→默认保守并告警」；契约**不**在此拍默认常数值（默认松紧属消费侧策略） |
+| `ParseParameterBounds` | func | stable | 严格解码 `parameter_bounds` 的 params：`DisallowUnknownFields` + 尾部内容检查 + `Validate`；未知键 / 缺键 / 非对象 / 尾部多余一律 `ErrInvalidParams`（fail-closed） |
+| `RuleTypeParameterBounds` | const | stable | `"parameter_bounds"`（见上 `RuleTypeParameterBounds` 行） |
+| `DomainBlacklistListHash` | const | **frozen** | `"tellurion.risk_blacklist_list.v1"`（`v0.13.0`）。名单内容 `list_version_hash` 的域标签；改它 = 已登记 hash 全部作废（core 的名单解析会一律「哈希不符」→ fail-closed 拒单），要改须 ADR 级裁决并升 v2 |
+| `BlacklistEntry` | struct | stable | 名单条目 9 字段（`symbol` / `reason` / `source` / `announce_time` / `effective_from` / `expires_at` / `severity` / `reviewer` / `status`）。**字段顺序即字节顺序**：`BlacklistList.Hash` 按本结构体固定字段序编码，重排或加字段会改变已登记的 `list_version_hash` |
+| `BlacklistList` | struct | stable | 一份按 `list_version_hash` 内容寻址的名单内容：`ListID` + `Entries`。`ListID` **不参与** `Hash()`（内容寻址的对象是条目本身，`list_id` 由快照 params 单独钉住并由消费方比对） |
+| `BlacklistList.Hash` | method | stable | 由名单内容派生 `list_version_hash`（64 位小写 hex）：条目按 `symbol` 升序 → 每条按固定字段序 `json.Marshal`（三个时间先折 UTC）→ `len(key):key=len(value):value\n` 长度前缀帧，首帧为域标签裸写一行。畸形内容（缺 symbol/reason/source、缺公告时间或有效期、有效期倒序、未知状态、重复 symbol）⇒ `ErrInvalidParams`（**畸形名单不得被当成「没有名单」**）。黄金向量 `c25143ab…` 取自 core `pkg/risk.BlacklistList.Hash()` 实测 |
+| `BlacklistStatusActive` | const | stable | `"active"`（冻结词表，与 risk / core 同词）。`removed` 之外的状态一律拒 |
+| `BlacklistStatusRemoved` | const | stable | `"removed"`：复核/申诉后的显式移除态，不再拦截 |
 
 ### `run/` — 包 `run`（编排 wire 面三份形状；2026-11-07 CT-04 新建，`v0.8.0`）
 
@@ -901,6 +915,8 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | 固定向量 | `14ecab865bebaef54052354b63caa5d351f533ab112e1a29a9dcad3707955c5b`（两条规则：`zz_guard` 乱序在前 + `aa_stop`；首条 params 带多余空白）。该 hex 由 `tellurion-risk` 内真实调用 `rule.SnapshotHash` 取得（2026-11-07，退出码 0），**不是按本仓实现反推** | `risk/snapshot_test.go` 的 `TestGoldenVector_SnapshotHash` |
 | 跨仓对拍腿 | 测试里逐行重建 risk 侧编码器（独立实现，不调本包编码辅助函数），断言两侧同 hex；排序或帧格式任一漂移先红 | 同上 `TestSnapshotHash_MatchesRiskRepoEncoding` |
 | 两个撞名坑 | `MaxParamsBytes`（本包 65536 vs `engine/` 4096）与 `ScopeSymbol`（`Scope` 取值 vs `StrategyScope` 取值）**同名不同义**，禁类型别名互转 | §4 `risk/` 表；材料 §1.3 |
+| 熔断阈值（`v0.13.0`） | 承载在 `parameter_bounds` 的**可选**字段里，不另立族（I-V36.P2 / ADR-046 D5）：`max_drawdown_limit` / `daily_loss_limit`（`(0,1]`）/ `consecutive_loss_limit`（`>= 1`）。**未登记 ≠ 0**：缺键/`null` 是 nil，消费方按保守默认并告警；写 `0` 是非法值。口径不做第二套：回撤 = core `pkg/backtest/metrics`（ADR-048 D1/D2），日亏 = 组合状态机按相邻两日权益 | `risk/parameter_bounds.go`；`TestCircuitParams`（E-V36-1 的 contracts 腿） |
+| 名单内容 hash（`v0.13.0`） | `BlacklistList.Hash()` 是 `list_version_hash` 的**唯一**规范化编码：`symbol` 升序 → 固定字段序 JSON（时间折 UTC）→ 长度前缀帧。**换条目顺序 / 换时区表示 / 换源 JSON 键顺序都必须同 hash；改一位内容必须变**（`BlacklistList` 的 `severity` / `reviewer` 也参与）。域标签 `tellurion.risk_blacklist_list.v1` 逐字节冻结。golden `c25143ab…` 由 core 现实现产出后抄入，**不是按本仓反推** | `risk/blacklist.go`；`risk/blacklist_test.go` |
 | 不迁清单 | `Bundle` / `ParseBundle` / `ForScope` + 7 个服务私有哨兵 | §4 `risk/` 表注；CT-03 ③ |
 
 > **迁移边界（如实）**：本单只交付契约形状、向量与登记。risk 侧改别名与 `tellurion-risk:docs/ARCHITECTURE.md:85`

@@ -150,6 +150,56 @@ host API 的 abi 版本、内存区所有权、枚举上限。冻结集合是 **
 - **口径**：与 core `pkg/ledger.PriceObservation`（ADR-048 D5）一致 —— 缺失必须有显式状态，不得伪装成零。
 - **回带责任**：通道只透传调用方给的值，**不得**用成交价 / 收盘价 / 0 顶替（`BROKER-V17-ARRIVAL-PRICE-PASSTHROUGH`）。
 
+### 3.3 风险规则面：两处跨仓编码（`v0.13.0` 定死）
+
+#### 3.3.1 `parameter_bounds` 的熔断阈值（可选字段，不新增族）
+
+| 键 | 类型 | 域 | 缺省（缺键 / `null`） |
+|---|---|---|---|
+| `max_drawdown_limit` | `*float64` | `(0,1]` | **未登记**：消费方按保守默认并告警 |
+| `daily_loss_limit` | `*float64` | `(0,1]` | 同上 |
+| `consecutive_loss_limit` | `*int` | `>= 1` | 同上 |
+
+- **未登记 ≠ 0**：写显式 `0` 一律拒（比例阈值的 0 = 一有亏损就熔断，与「停用该维度」语义相反）。
+  停用某维度的唯一写法是**不登记该键**，让默认路径与告警说话。
+- 契约**不**在这里拍默认常数值（默认松紧属消费侧策略）；它只保证「未登记」可判定
+  （`ParameterBounds.MissingCircuitThresholds`）。
+- 口径不另立：回撤 = core `pkg/backtest/metrics`（ADR-048 D1/D2），日亏 = 组合状态机按相邻两日权益。
+- 兼容判据：v0.11.0 已发出的 8 必填键参数**解析结果与 hash 不变**
+  （`risk/parameter_bounds_test.go` 的 `873523e7…` 与 `TestGoldenVector_SnapshotHash` 的 `14ecab86…` 零改动）。
+
+#### 3.3.2 名单内容 `list_version_hash`
+
+`BlacklistList.Hash()` 是这份编码的**唯一定义**（`risk/blacklist.go`）：
+
+```
+tellurion.risk_blacklist_list.v1\n
+11:entry_count=1:<条目数>\n        ← 帧 = len(key):key=len(value):value\n
+5:entry=<raw 字节数>:<raw>\n        ← 每条按 symbol 升序、固定字段序、三个时间折 UTC
+...
+```
+
+（帧格式与 `Snapshot.Hash` 同构，长度前缀保证条目内容里的分隔符不造成拼接歧义；权威实现与逐条口径见 `risk/blacklist.go` 的注释。）
+
+- **必须同 hash**：换条目顺序、换时区表示（`+08:00` vs `Z`）、换源 JSON 键顺序。
+- **必须变 hash**：任一条目的任一字段改一位（含可选 `severity` / `reviewer`）、增删条目。
+- **不参与 hash**：`list_id`（容器标签，由快照 params 单独钉住并比对）。
+- **畸形即拒**：缺 `symbol` / `reason` / `source`、缺公告时间或有效期、有效期倒序、未知状态、
+  重复 `symbol` ⇒ `ErrInvalidParams`。畸形名单**不得**被当成「没有名单」放过去。
+- 黄金向量 `c25143abfda269889475e1ee0bf361190c860305ed96fc18c8eb6753513476a2`：2026-12-01 在
+  仓外临时模块里直接调 core `pkg/risk.BlacklistList.Hash()` 取得（退出码 0），不是按本仓反推。
+
+#### 3.3.3 `walk_forward_params` 的键名（`v0.13.0` 修正）
+
+`domain.WalkForwardParams` 的四个字段自 `v0.13.0` 起带 json tag：
+`train_days` / `test_days` / `step_days` / `min_train_days`，**不带 `omitempty`**。
+
+- 修的是什么：无 tag 时 `encoding/json` 只做字段名大小写不敏感匹配、不认下划线 ⇒
+  `{"train_days":60}` 被**整段静默丢弃**，按 250/60/60 跑（`DisallowUnknownFields` 也挡不住）。
+- **读侧注意**：此前 marshal 出来的键是 `TrainDays` 形态（PascalCase）。用旧格式落盘 / 回传的
+  `test_window_lock` 报文在新版本下四个参数会解成 0 ⇒ `Verify` 的 `digest` 比对**报错拒跑**，
+  不会静默按默认值跑。需要保留旧锁档的部署，应在升级前重新签发锁。
+
 ## 4. 版本与兼容
 
 - **0.x 阶段**（现在 → 1.0）：允许 breaking，但必须 **bump MINOR + 写 CHANGELOG 条目**。

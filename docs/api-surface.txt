@@ -511,13 +511,20 @@ fees/DefaultTransferFeeRate = 0.00001
 fees/FixedSlippageRate = 0.001
 fees/StampTaxCutDate = time.Date(2023, 8, 28, 0, 0, 0, 0, time.UTC)
 fees/StampTaxRateFor(time.Time, float64, float64) float64
+risk/BlacklistEntry struct{Symbol string; Reason string; Source string; AnnounceTime time.Time; EffectiveFrom time.Time; ExpiresAt time.Time; Severity string; Reviewer string; Status string}
+risk/BlacklistList struct{ListID string; Entries []BlacklistEntry}
+risk/BlacklistList.Hash() (string, error)
+risk/BlacklistStatusActive = "active"
+risk/BlacklistStatusRemoved = "removed"
+risk/DomainBlacklistListHash = "tellurion.risk_blacklist_list.v1"
 risk/DomainSnapshotHash = "tellurion.risk_snapshot_hash.v1"
 risk/ErrInvalidParams = errors.New("rule params are invalid")
 risk/ErrInvalidRuleType = errors.New("rule type is not in the frozen enum")
 risk/ErrInvalidScope = errors.New("scope is not in the frozen enum")
 risk/ErrSnapshotMismatch = errors.New("snapshot hash does not match content")
 risk/MaxParamsBytes = 64 << 10
-risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; StopLossMin float64; StopLossMax float64; IndustryExposureCap float64; StyleExposureCap float64; DailyTurnoverCap float64; BoundsVersion string}
+risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; StopLossMin float64; StopLossMax float64; IndustryExposureCap float64; StyleExposureCap float64; DailyTurnoverCap float64; BoundsVersion string; MaxDrawdownLimit *float64; DailyLossLimit *float64; ConsecutiveLossLimit *int}
+risk/ParameterBounds.MissingCircuitThresholds() []string
 risk/ParameterBounds.Validate() error
 risk/ParseParameterBounds(json.RawMessage) (ParameterBounds, error)
 risk/RuleType string
