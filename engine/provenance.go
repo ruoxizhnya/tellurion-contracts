@@ -242,6 +242,19 @@ type RunSpecInput struct {
 
 	// 随机源（N6-4：默认 0 且必须显式）
 	Seed int64
+
+	// RiskCooldownIdentity 是**本次 run 实际生效的**冷静期触发判据身份
+	// （V-35.P6）：判据版本、冷却窗口、亏损统计窗口、阈值 bps、权益口径折成
+	// 一条规范串，由 core 的 `risk.CooldownTriggerPolicy.Identity()` 产出。
+	//
+	// 为什么它必须在这里而不是在结果面：判据决定「止损后该不该冷却」，而冷却
+	// 发生在**日循环之内**。只把它记进结果表，就是「跑完才知道按什么跑」——
+	// 同一个 run_spec_hash 下可以有两种判据，正是本体系唯一要防的失败模式。
+	// 进 run_spec_hash ⇒ 参数不同的两次运行从**提交那一刻**就是两次运行。
+	//
+	// **空值不参与编码**：没接判据的 run（V-35.P1 之前的路径 / 单测夹具）历史
+	// hash 必须逐字节不变；只有真的接了判据的 run 才多一帧。
+	RiskCooldownIdentity string
 }
 
 // Hash 产出 run_spec_hash。
@@ -286,6 +299,11 @@ func (in RunSpecInput) Hash() (string, error) {
 
 	c.SymbolSet("adjustment_anchor_digests", in.AdjustmentAnchorDigests)
 	c.Int("seed", in.Seed)
+	// V-35.P6：冷静期判据身份只在**接了判据**时写帧。空值不写 —— 否则每一个
+	// 历史 run_spec_hash 都会变，黄金向量（provenance_vector_test.go）立刻红。
+	if in.RiskCooldownIdentity != "" {
+		c.Str("risk_cooldown_identity", in.RiskCooldownIdentity)
+	}
 
 	return c.Hex()
 }

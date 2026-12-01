@@ -475,7 +475,7 @@ engine/PriceLimitConfig struct{Normal float64; ST float64; STBefore float64; New
 engine/ResolveFillTiming(string) (FillTiming, error)
 engine/ResolveRunTarget(*MarketRouter, string, string) (string, error)
 engine/ResolveScope(HostAbiVersion, StrategyScope) (StrategyScope, error)
-engine/RunSpecInput struct{Start time.Time; End time.Time; InitialCapital float64; RiskFreeRate float64; StrategyArtifactHash string; StrategyVersionHash string; StrategyParamsEffective map[string]any; StrategyManifestHash string; StockPool []string; IndexCode string; Universe []string; Frequency string; FillTiming FillTiming; Kernel string; EngineVersion string; Fees map[string]float64; Slippage float64; CostModel string; LotSize int64; TPlus string; PriceLimitRule string; RiskRulesHash string; DatasetSnapshotHash string; AdjustmentAnchorDigests []string; Seed int64}
+engine/RunSpecInput struct{Start time.Time; End time.Time; InitialCapital float64; RiskFreeRate float64; StrategyArtifactHash string; StrategyVersionHash string; StrategyParamsEffective map[string]any; StrategyManifestHash string; StockPool []string; IndexCode string; Universe []string; Frequency string; FillTiming FillTiming; Kernel string; EngineVersion string; Fees map[string]float64; Slippage float64; CostModel string; LotSize int64; TPlus string; PriceLimitRule string; RiskRulesHash string; DatasetSnapshotHash string; AdjustmentAnchorDigests []string; Seed int64; RiskCooldownIdentity string}
 engine/RunSpecInput.Hash() (string, error)
 engine/RunSpecInput.MustHash() string
 engine/ScopeMarket StrategyScope

@@ -556,7 +556,7 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `DatasetSnapshotInput` | type | stable | dataset hash 的全部输入（票池 / 区间 / 频率 / 数据版本 / 交易日轴 / 复权口径） |
 | `DatasetSnapshotInput.Hash` | method | stable | 产出 `dataset_snapshot_hash` |
 | `DateRange` | type | stable | 闭区间日期对（UTC 日历日参与编码） |
-| `RunSpecInput` | type | **frozen** | 一次回测的**全部决定性输入**（N6-1）：**影响结果的就必须是字段**（加一个不进 hash 的输入 = 造出「同 hash 不同结果」）。空串/零值是合法输入（哈希保持全函数），必填性由各契约自己管 |
+| `RunSpecInput` | type | **frozen** | 一次回测的**全部决定性输入**（N6-1）：**影响结果的就必须是字段**（加一个不进 hash 的输入 = 造出「同 hash 不同结果」）。空串/零值是合法输入（哈希保持全函数），必填性由各契约自己管。`v0.21.0` 加法：**`RiskCooldownIdentity`**（V-35.P6，冷静期触发判据身份：判据版本 / 冷却窗口 / 亏损统计窗口 / 阈值 bps / 权益口径折成的规范串，由 core `risk.CooldownTriggerPolicy.Identity()` 产出）—— **空值不写帧**，未接判据的 run 历史 hash 逐字节不变；非空则多一帧（`risk_cooldown_identity`），参数不同的两次运行从提交那一刻就是两次运行 |
 | `RunSpecInput.Hash` | method | **frozen** | 产出 `run_spec_hash`；不可编码的值返回错误而**不是跳过字段**（跳过的字段改了也不变 hash = 会撒谎的留痕） |
 | `RunSpecInput.MustHash` | method | stable | 已证明可编码时用；错误 → panic |
 | `ParamsHash` | func | stable | 生效参数指纹（QT-63 的 `params_hash` 列） |

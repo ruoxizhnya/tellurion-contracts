@@ -129,6 +129,7 @@ func TestRunSpecHash_ChangesOnEveryDecidingInput(t *testing.T) {
 		{"t_plus", "extra", func(in *RunSpecInput) { in.TPlus = "t+0" }},
 		{"price_limit_rule", "extra", func(in *RunSpecInput) { in.PriceLimitRule = "chinext_20pct" }},
 		{"risk_rules_hash", "extra", func(in *RunSpecInput) { in.RiskRulesHash = "0" + in.RiskRulesHash[1:] }},
+		{"risk_cooldown_identity", "extra", func(in *RunSpecInput) { in.RiskCooldownIdentity = "cooldown-loss-window-v1;window=3" }},
 		{"dataset_snapshot_hash", "extra", func(in *RunSpecInput) { in.DatasetSnapshotHash = "ab" + in.DatasetSnapshotHash[2:] }},
 	}
 
@@ -151,6 +152,34 @@ func TestRunSpecHash_ChangesOnEveryDecidingInput(t *testing.T) {
 	// 这条是 §7.1 把 Axis 塞进 hash 的全部理由。
 	noChange := mustRunHash(t, calendarOnlyBase)
 	assert.NotEqual(t, base, noChange, "日历多一天而 hash 不变 → 同 hash 不同结果无法解释")
+}
+
+// TestRunSpecHash_CooldownIdentityIsOptionalFrame 钉住 V-35.P6 的加法边界。
+//
+// 冷静期判据身份是**可选帧**：没接判据的 run（V-35.P1 之前的路径）必须逐字节
+// 落在历史口径上，接了判据的 run 才多一帧。两个方向都要有牙 ——
+// 只测「非空 ⇒ 变」会漏掉「空值偷偷写了个空帧」那种把全部历史 hash 作废的改法。
+func TestRunSpecHash_CooldownIdentityIsOptionalFrame(t *testing.T) {
+	base := mustRunHash(t, baselineRunSpec())
+
+	// ① 空值 = 不写帧：显式赋空串与不赋是同一个身份。
+	explicitEmpty := baselineRunSpec()
+	explicitEmpty.RiskCooldownIdentity = ""
+	assert.Equal(t, base, mustRunHash(t, explicitEmpty), "空判据身份不得写帧（历史 run_spec_hash 口径）")
+
+	// ② 黄金向量本身也要在空值下不变（字面量见 TestGoldenVectors_RunSpecHash）。
+	assert.Equal(t, "d7ea72c64600660be1af01f203734fbd278e558f3a9b62294e707a4db78cef8f", base,
+		"加了可选帧之后，未接判据的 run_spec_hash 必须逐字节不变")
+
+	// ③ 非空 = 新身份；且判据的**每一个**数都要有牙（换窗口/阈值/口径都算换判据）。
+	withCriteria := baselineRunSpec()
+	withCriteria.RiskCooldownIdentity = "cooldown-loss-window-v1;version=\"v1\";window=3;loss_window=3;threshold_bps=300;equity_basis=\"mark_to_market_total_value\""
+	got := mustRunHash(t, withCriteria)
+	assert.NotEqual(t, base, got, "接了判据而 run_spec_hash 不变 = 判据换了不会被任何留痕发现")
+
+	otherThreshold := baselineRunSpec()
+	otherThreshold.RiskCooldownIdentity = "cooldown-loss-window-v1;version=\"v1\";window=3;loss_window=3;threshold_bps=400;equity_basis=\"mark_to_market_total_value\""
+	assert.NotEqual(t, got, mustRunHash(t, otherThreshold), "同版本换阈值必须是另一个 run 身份")
 }
 
 // TestRunSpecHash_StableForEquivalentInputs 是「不必变」的三条腿。

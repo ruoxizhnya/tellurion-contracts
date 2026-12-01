@@ -7,7 +7,26 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.20.0` 已把 `OHLCV` 的成交额/交易日数改成三态。
+无未发版改动：`v0.21.0` 已把「冷静期判据身份」加成 `run_spec_hash` 的可选帧。
+
+## [v0.21.0] - 2026-12-01
+
+MINOR 发版（纯加法，**无破坏性变更**）：**`RunSpecInput` 新增可选身份帧 `RiskCooldownIdentity`**
+（V-35.P6）。触发事实：冷静期触发判据（冷却窗口 / 亏损统计窗口 / 阈值 bps / 权益口径）今天是
+`pkg/bootstrap` 里的内置常数，而它决定「止损后该不该冷却」——冷却发生在**日循环之内**，
+所以判据不一致的两次运行会共用一个 `run_spec_hash`。把参数记进结果面只是「跑完才知道按什么跑」，
+不满足「执行前就是身份的一部分」。
+
+- `engine.RunSpecInput.RiskCooldownIdentity`：
+  判据版本 / 冷却窗口 / 亏损统计窗口 / 阈值 bps / 权益口径折成的规范串，由 core
+  `risk.CooldownTriggerPolicy.Identity()` 产出；**空值不写帧**。
+- 编码边界：帧追加在 `seed` 之后、**只在非空时写**。因此未接判据的 run（V-35.P1 之前的路径、
+  单测夹具）`run_spec_hash` **逐字节不变**，黄金向量
+  `d7ea72c64600660be1af01f203734fbd278e558f3a9b62294e707a4db78cef8f` 不动；
+  接了判据的 run 才多一帧。两个方向都有用例（`TestRunSpecHash_CooldownIdentityIsOptionalFrame`）。
+- 导出面 **610 不变**（只加结构体字段，不加符号）；`docs/api-surface.txt` 1 行指纹（`-update`）；
+  四条守卫全绿（api_surface 610/610、surface_freeze 599=599、contract_shape 0、release_matrix 0）。
+- 判据：`go build ./... && go test ./...` 全 0；向量测试与黄金向量逐字节一致。
 
 ## [v0.20.0] - 2026-12-01
 
