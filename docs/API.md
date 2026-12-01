@@ -1090,6 +1090,28 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 > 与 AD-10 的 fail-closed 不是同一种失败。
 > 显式 `0` / 负数 / NaN / Inf / `> 1` 仍是**非法值**（写它一律拒，0 不是「不限」）。
 
+**`parameter_bounds` 的读侧清单（加字段前先看这张表）**
+
+`ParseParameterBounds` 带 `DisallowUnknownFields`：读侧没升 pin 的仓会把带**新键**的
+`parameter_bounds` 规则**整条拒**（不是忽略字段，是整条不认）。所以契约加字段的安全顺序是
+**所有读侧先升 pin**，再让治理面登记新键。下表是当前唯一真相（改 pin / 新增读侧时同步更新）：
+
+| 仓 | contracts pin | 读 `parameter_bounds` 的位置 | 结论 |
+|---|---|---|---|
+| `tellurion-contracts` | 源头（tag `v0.22.0`） | `risk/parameter_bounds.go`（定义 + 严格解码 + `Validate`） | 已发版 |
+| `tellurion`（core） | `v0.22.0` | `pkg/risk/policy.go` 的 `ParseParameterBounds`（薄转发） | 已升（`ee81cf9`） |
+| `tellurion-risk` | `v0.22.0` | `internal/rule/bounds.go`（薄转发） | 已升（`80ab909`） |
+| `tellurion-agent` | `v0.17.0` | 无（全仓无 `contracts/risk` 引用） | 非读侧；落后 pin |
+| `tellurion-broker` | `v0.17.0` | 无 | 非读侧；落后 pin |
+| `tellurion-analytics` | `v0.19.0` | 无（仅注释提到参数名） | 非读侧；落后 pin |
+| `tellurion-orchestration` | `v0.19.0` | 无 | 非读侧；落后 pin |
+| `tellurion-strategy` | `v0.11.0` | 无 | 非读侧；落后 pin |
+| `tellurion-data` | `v0.20.0` | 无 | 非读侧；落后 pin |
+
+**规则**：**开始消费 risk 快照的仓必须先升 pin，再上治理面**。上表六个「无」的仓里五个 pin
+落后，它们只是恰好还没读 —— 一旦开始读快照（或用契约做快照严格解码），旧 pin 会把新字段
+所在的那条规则整条拒掉，故障形态是「治理面登记成功、消费方拿不到策略参数」，不是编译错误。
+
 **wire 影响（如实登记，逐条）**
 
 | 字段 | `v0.16.0` 报文 | `v0.17.0` 报文 |
