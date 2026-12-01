@@ -168,13 +168,21 @@ type SignalWeight struct {
 // 两者都带 omitempty —— 不带新字段的存量请求序列化结果逐字节不变
 // （钉在 TestRunSpec_LegacyRequestSerializationUnchanged）。
 type BacktestRequest struct {
-	Strategy       string   `json:"strategy" binding:"required"`
-	StockPool      []string `json:"stock_pool"`
-	IndexCode      string   `json:"index_code"`
-	StartDate      string   `json:"start_date" binding:"required"`
-	EndDate        string   `json:"end_date" binding:"required"`
-	InitialCapital float64  `json:"initial_capital"`
-	RiskFreeRate   float64  `json:"risk_free_rate"`
+	Strategy  string   `json:"strategy" binding:"required"`
+	StockPool []string `json:"stock_pool"`
+	IndexCode string   `json:"index_code"`
+	StartDate string   `json:"start_date" binding:"required"`
+	EndDate   string   `json:"end_date" binding:"required"`
+	// InitialCapital 是初始资金。**必填**（AD-3，CONTRACTS-REQ-02）：
+	// 未填与显式 0 都拒（`Validate` 判 `<= 0` 非法），不再有「0 ⇒ 取默认 1e6」的兜底 ——
+	// 那种便利会把用户显式写的 0 悄悄吞掉。
+	InitialCapital float64 `json:"initial_capital"`
+	// RiskFreeRate 是无风险利率（年化）。**可缺失**：nil = 未提供 ⇒ 引擎按默认口径；
+	// 显式 0 = 0%（合法配置，不得再被读成「未提供」）。
+	//
+	// AD-4（CONTRACTS-REQ-02）：此前 core 把 0 当「取默认 3%」，等于吞掉显式 0；
+	// 改成指针后「未提供」与「0%」在结构上可分。
+	RiskFreeRate *float64 `json:"risk_free_rate,omitempty"`
 
 	// Kernel 是内核路由键（如 "go" / "nautilus"，FR-1.1）。空值 = 默认
 	// DefaultKernel（"go"），语义由 EffectiveKernel() 给出 —— 默认值**不**回填

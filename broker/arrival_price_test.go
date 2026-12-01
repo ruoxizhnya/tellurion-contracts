@@ -19,7 +19,7 @@ func pricePtr(v float64) *float64 { return &v }
 func TestArrivalPrice_AbsentIsNotZero(t *testing.T) {
 	base := OrderRequest{
 		ClientOrderID: "c-1", AccountID: "acc-1", Symbol: "600519",
-		Side: SideBuy, OrderType: OrderLimit, Quantity: 100, LimitPrice: 1685.5,
+		Side: SideBuy, OrderType: OrderLimit, Quantity: 100, LimitPrice: pricePtr(1685.5),
 	}
 	baseWant := `{"client_order_id":"c-1","account_id":"acc-1","symbol":"600519","side":"buy","order_type":"limit","quantity":100,"limit_price":1685.5}`
 
@@ -47,7 +47,7 @@ func TestArrivalPrice_AbsentIsNotZero(t *testing.T) {
 			// OrderState 同一语义：回带不得凭空造出该键，也不得吞掉 0。
 			state := OrderState{
 				ClientOrderID: "c-1", BrokerOrderID: "b-9", Status: OrderFilled,
-				FilledQuantity: 100, AvgFillPrice: 1685.5, RemainingQuantity: 0,
+				FilledQuantity: 100, AvgFillPrice: pricePtr(1685.5), RemainingQuantity: 0,
 				LastUpdate: fixedTS(), ArrivalPrice: c.price,
 			}
 			stateGot, err := json.Marshal(state)

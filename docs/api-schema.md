@@ -213,18 +213,23 @@ tellurion.risk_blacklist_list.v1\n
 - **反判据**：加无 tag 字段 / 嵌入全无 tag 结构体 / 把 tag 改成 `json:"TrainDays"`，任一必须红。
 - **不改已发布键名**：需要改字段名或键名时另发版本并同步所有消费方（本规则只管「有没有 tag」）。
 
-### 3.5 「可缺失」的数值 / 时间字段（`v0.16.0` 定死，CONTRACTS-REQ-02）
+### 3.5 「可缺失」的数值 / 时间字段（`v0.16.0` 建守卫，`v0.17.0` 落 AD-1…AD-11 裁决；CONTRACTS-REQ-02）
 
 - **规则**：语义上可缺失的数值 / 时间戳必须用 `*T` 或 `market.Optional[T]`；不得用值类型 `0` / 零时刻冒充。
   确实必填的，必须在 `conformance/wire_presence_test.go` 的 `requiredScalarFields` 里登记并写明
   「为什么 0 是合法值」。
+- **裁决原则**（2026-12-01，主任）：**「没填」与「填了零」是两件事** —— 只要两者在业务上可能不同就必须能区分；
+  **「0 = 取默认」这种便利一律不准留**（它会把显式写的 0 悄悄吞掉，与 walk-forward 窗口参数失效同族）。
 - **为什么**：`ArrivalPrice` 事故 —— 未捕获写 0，下游拿 0 参与成本计算；`Split` 的供应商口径
   与 `TradeTime/VisibleAt` 混用也属于同族（见 `domain/market` 的 Optional 注释）。
 - **守卫**：`go test ./conformance -run TestWireScalarFieldsDeclared`（随 CI `go test ./...`）。
-  三选一：可选表达 / 必填登记 / `pendingScalarFields`（待裁决 AD 编号）；**清单外新字段默认红**，
-  登记过期（字段已改指针/已删/已移出 wire）同样红。
+  **二选一**：可选表达 / 必填登记；**清单外新字段默认红**，登记过期（字段已改指针/已删/已移出 wire）同样红。
+  原第三档 `pendingScalarFields`（「待裁决」）已随 AD-1…AD-11 裁决整体删除 —— 「待裁决」不是终态。
 - **不做自动推断**：守卫不猜「像不像可缺失」，只认登记表 —— 否则 `TotalTrades=0` 这类合法零值会全部误报。
-- **待裁决**：AD-1…AD-11 见 `docs/API.md` §5.11（字段能否缺失是业务判断，本仓不自行裁决）。
+- **裁决结果**：AD-1…AD-11 逐条落地表见 `docs/API.md` §5.11（17 个字段改三态，`InitialCapital` 保持必填）。
+- **AD-10 是 fail-closed（写给实现方）**：`risk.ParameterBounds.DailyTurnoverCap` 缺键 / `null`
+  **不是**「不限换手」，而是**未配置 ⇒ 必须拒跑**（`ParseParameterBounds` 返回 `ErrInvalidParams`）。
+  把它映射成「不限制 / 无穷大 / 跳过该风控」的实现在契约上就是错的；显式 `0` 也是非法值。
 
 ## 4. 版本与兼容
 

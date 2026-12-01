@@ -74,10 +74,11 @@ func TestRunSpec_LegacyRequestSerializationUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	// golden = 加 kernel/engine_params **之前**该请求的真实序列化（index_code /
-	// risk_free_rate 本就无 omitempty，一直如此）。断言逐字节相等 ⇒ 新字段
-	// 只要漏进输出这条腿就红。
-	const want = `{"strategy":"momentum","stock_pool":["600000.SH"],"index_code":"","start_date":"2024-01-01","end_date":"2024-06-30","initial_capital":1000000,"risk_free_rate":0}`
+	// golden = K9 加 kernel/engine_params **之前**该请求的真实序列化，并按
+	// v0.17.0 的 AD-4 更新一处：risk_free_rate 从「无 omitempty 的值类型 0」
+	// 改为「nil 时不写键」（CONTRACTS-REQ-02，未提供 ≠ 0%）。除此之外逐字节不变 ——
+	// kernel / engine_params 只要漏进输出这条腿就红。
+	const want = `{"strategy":"momentum","stock_pool":["600000.SH"],"index_code":"","start_date":"2024-01-01","end_date":"2024-06-30","initial_capital":1000000}`
 	if string(raw) != want {
 		t.Errorf("存量请求序列化行为变了:\n got: %s\nwant: %s", raw, want)
 	}

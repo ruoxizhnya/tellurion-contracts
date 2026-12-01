@@ -83,6 +83,7 @@ go run ./tools/check_pr_body          # 仅 PR 事件用（stdin 传 PR 正文�
 <!-- matrix:begin -->
 | 契约版本 | 状态 | 支持的 core（`tellurion`） | 支持的 agent（`tellurion-agent`） |
 |---|---|---|---|
+| `v0.17` | 已发版（2026-12-01，**AD-1…AD-11 裁决落地**：10 条改三态 / `InitialCapital` 保持必填但拒零；`pendingScalarFields` 删除，守卫变「可选 / 必填」二选一 38 组 124 字段）。**破坏性（类型）**：`LimitPrice` / `AvgFillPrice` / `RiskFreeRate` / `WalkForwardParams.*` / `ParentWindows.*` / `PayDate` / `MarketCap` / `MaxDrawdownDate` / `Sentiment` / `DailyTurnoverCap` / `OutDate` 共 17 字段改指针；**新增 5 个 `Validate`**（`OrderRequest` / `OrderState` / `BacktestRequest` / `WalkForwardParams` / `ParentWindows`）；**AD-10 fail-closed**：`daily_turnover_cap` 未配置 ⇒ 拒跑，禁止读成「不限」。导出面 **583 → 588**、`api-surface.txt` 16 增 11 删、hash 向量零改动，唯一向量变更 = run_spec 少 `,"risk_free_rate":0` | **必须同批升**（2026-12-01 发版；AD-4/AD-5 会动同一份报文，`walkforward` / `batch` / `orchestrationworker` / `handlers_walkforward` 的「0 = 取默认」分支要同步删） | **必须同批升**（同上；`walkforward_tool.go` / `validate_l4.go` / `market_regime_tool.go` 的窗口与情绪字段改指针） |
 | `v0.16` | 已发版（2026-12-01，**可缺失数值/时间字段不得用值类型**，`CONTRACTS-REQ-02`；守卫 `TestWireScalarFieldsDeclared`：登记式三选一 —— 可选表达 / 必填 37 组 123 字段 / 待裁决 18 字段，清单外新增字段默认红）。`dataprotocol.UnifiedDataPoint.VisibleAt` `time.Time` → `*time.Time`（未填写 = `null`，不再用 `0001-01-01` 冒充）；18 个拿不准的字段列 AD-1…AD-11 待主任裁决。导出面 **583 不变**、`api-surface.txt` **1 行形状变更**、hash 与 connector 语料零改动 | 未切（2026-12-01 发版；无本类型调用点，升 pin 随下次批量） | 未切（2026-12-01 发版；同上） |
 | `v0.15` | 已发版（2026-12-01，**wire json tag 纪律 + 守卫**，`CONTRACTS-REQ-01`；守卫 `TestWireStructsHaveJSONTags`：根清单 + 传递闭包 + 全仓 AST 审计 + 白名单反向核对）。两处补 tag：`dataprotocol.UnifiedDataPoint` 七字段、`domain.ContractVersion`（`major`/`minor`）；其余 **18 个**缺 tag 结构体确认为内部类型并进白名单（canonical hash 输入 / mapstructure 配置 / wasm abi 进程内形状 / 进程内判定 / 构造输入）。导出面 **583 不变**、`api-surface.txt` 零改动、hash 向量零改动；全仓实测无该两类型的直接 `json.Marshal` 调用点 | 未切（2026-12-01 发版；纯守卫，无编译/报文变化，升 pin 随下次批量） | 未切（2026-12-01 发版；本单即 agent 缺陷 `AGENT-DEFECT-WIRE-JSON-TAG` 的对侧，升 pin 后可关闭） |
 | `v0.14` | 已发版（2026-12-01，**滑点默认单一化**：`fees.DefaultSlippageRate` `0.0001` → `0.001` 并改为派生自 `FixedSlippageRate`；全系统只有一个滑点默认，回测与 paper 同值。**破坏性（0.x 按 MINOR 记账）**：paper/模拟盘成本估算滑点提高 10 倍，回测引擎默认不变）。导出面 **583 不变**，`api-surface.txt` 仅 1 行值指纹；`14ecab86…` / `873523e7…` / broker 13 条 wire 向量 / run_spec 向量全部零改动 | 未切（2026-12-01 发版；升 pin 后 `constants_drift_test.go` 的「两套默认」守卫需反转为单一口径断言） | 未切（2026-12-01；升 pin 后 YAML 生成器默认变 0.001，`generator_test.go` 断言同步） |
@@ -99,10 +100,10 @@ go run ./tools/check_pr_body          # 仅 PR 事件用（stdin 传 PR 正文�
 | `v0.3` | 已发版（2026-10-23） | 已切 `v0.3.0`（core `go.mod` 2026-10-24 实测） | 已切 `v0.3.0`（agent `go.mod` 2026-10-24 实测；`replace tellurion` 在册不改） |
 | `v0.2` | 已发版（2026-10-23） | `v0.2.0`（QT-62 wasm 腿随同批切 pin；QT-16 契约腿同批收编） | `v0.2.0`（`replace tellurion` 在册期间与 core 同批升） |
 | `v0.1` | 已发版（2026-10-23） | `v0.1.1`（QT-07 ⑤ 切 pin；`v0.1.0` 为 S2-b 首版） | `v0.1.1`（同批切；`replace tellurion` 在册期间与 core 同批升） |
-| `main`（未发版） | 开发基线，**不做兼容承诺**。`v0.16.0` 已发版，`main` 当前无累积未发版改动（`v0.16.0` 的 tag 与 `main` 同一提交） | 已切 `v0.12.0`（`v0.13.0` / `v0.14.0` / `v0.15.0` / `v0.16.0` 待升，**读侧先行**） | 已切 `v0.11.0`（五版待升） |
+| `main`（未发版） | 开发基线，**不做兼容承诺**。`v0.17.0` 已发版，`main` 当前无累积未发版改动（`v0.17.0` 的 tag 与 `main` 同一提交） | 已切 `v0.12.0`（`v0.13.0` / `v0.14.0` / `v0.15.0` / `v0.16.0` / `v0.17.0` 待升，**读侧先行**；`v0.17.0` 必须与 agent 同批） | 已切 `v0.11.0`（六版待升；`v0.17.0` 必须与 core 同批） |
 <!-- matrix:end -->
 
-首个版本 `v0.1.0` 已于 **2026-10-23** 打在 `main` 上并 push（QT-07 ③-S2-a）；`v0.1.1` 同日发出，唯一目的（PATCH 级，导出面零变化）是把 `conformance/` 语料**打进 tag** —— `v0.1.0` 打在语料落地之前，下游按它取语料必然落空。0.x 阶段按上面的规则允许 breaking，但每一处都在 `CHANGELOG.md` 留了账。使用方一律 `require` 兼容矩阵里最新那一行（今天 `v0.16.0`），**不写 `replace`**（ADR-D31 / D29 §9 C1）。
+首个版本 `v0.1.0` 已于 **2026-10-23** 打在 `main` 上并 push（QT-07 ③-S2-a）；`v0.1.1` 同日发出，唯一目的（PATCH 级，导出面零变化）是把 `conformance/` 语料**打进 tag** —— `v0.1.0` 打在语料落地之前，下游按它取语料必然落空。0.x 阶段按上面的规则允许 breaking，但每一处都在 `CHANGELOG.md` 留了账。使用方一律 `require` 兼容矩阵里最新那一行（今天 `v0.17.0`），**不写 `replace`**（ADR-D31 / D29 §9 C1）。
 
 ## 发版流程
 

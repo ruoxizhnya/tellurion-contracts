@@ -25,7 +25,7 @@ func TestWireBytes_MatchBrokerProductionEncoding(t *testing.T) {
 			name: "order_request_limit",
 			v: OrderRequest{
 				ClientOrderID: "c-1", AccountID: "acc-1", Symbol: "600519",
-				Side: SideBuy, OrderType: OrderLimit, Quantity: 100, LimitPrice: 1685.5,
+				Side: SideBuy, OrderType: OrderLimit, Quantity: 100, LimitPrice: pricePtr(1685.5),
 			},
 			want: `{"client_order_id":"c-1","account_id":"acc-1","symbol":"600519","side":"buy","order_type":"limit","quantity":100,"limit_price":1685.5}`,
 		},
@@ -67,7 +67,7 @@ func TestWireBytes_MatchBrokerProductionEncoding(t *testing.T) {
 			name: "order_state",
 			v: OrderState{
 				ClientOrderID: "c-1", BrokerOrderID: "b-9", Status: OrderFilled,
-				FilledQuantity: 100, AvgFillPrice: 1685.5, RemainingQuantity: 0, LastUpdate: fixedTS(),
+				FilledQuantity: 100, AvgFillPrice: pricePtr(1685.5), RemainingQuantity: 0, LastUpdate: fixedTS(),
 			},
 			want: `{"client_order_id":"c-1","broker_order_id":"b-9","status":"filled","filled_quantity":100,"avg_fill_price":1685.5,"remaining_quantity":0,"last_update":"2026-11-07T09:30:00Z"}`,
 		},

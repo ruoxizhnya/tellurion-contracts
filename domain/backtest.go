@@ -1,16 +1,22 @@
 package domain
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
 type BacktestResult struct {
-	StartDate       time.Time        `json:"start_date"`
-	EndDate         time.Time        `json:"end_date"`
-	TotalReturn     float64          `json:"total_return"`
-	AnnualReturn    float64          `json:"annual_return"`
-	SharpeRatio     float64          `json:"sharpe_ratio"`
-	SortinoRatio    float64          `json:"sortino_ratio"`
-	MaxDrawdown     float64          `json:"max_drawdown"`
-	MaxDrawdownDate time.Time        `json:"max_drawdown_date"`
+	StartDate    time.Time `json:"start_date"`
+	EndDate      time.Time `json:"end_date"`
+	TotalReturn  float64   `json:"total_return"`
+	AnnualReturn float64   `json:"annual_return"`
+	SharpeRatio  float64   `json:"sharpe_ratio"`
+	SortinoRatio float64   `json:"sortino_ratio"`
+	MaxDrawdown  float64   `json:"max_drawdown"`
+	// MaxDrawdownDate 是最大回撤谷底日。**可缺失**：nil = 没有回撤（或未计算），
+	// 不再是 0001-01-01（AD-8，CONTRACTS-REQ-02）——零时刻既不是合法交易日，
+	// 也会被导出侧当成真实日期渲染。
+	MaxDrawdownDate *time.Time       `json:"max_drawdown_date,omitempty"`
 	WinRate         float64          `json:"win_rate"`
 	TotalTrades     int              `json:"total_trades"`
 	WinTrades       int              `json:"win_trades"`
@@ -70,13 +76,38 @@ type Trade struct {
 // **整段静默丢弃**并按 250/60/60 跑；`DisallowUnknownFields` 也挡不住（它只拒结构体里
 // 完全没有的键，不拒「有键但匹配不上字段」）。core 侧曾用显式 DTO 绕开它，现在契约自己修。
 //
-// 不加 `omitempty`：这些是整型且 0 本身就是「未提供、按默认口径」的信号，省略键会让
-// 「显式 0」与「没写」在 wire 上不可区分。
+// 不加 `omitempty`：这四个键**始终在报文里**（显式 `null` 才是「未提供」），
+// 避免「键缺失」与「值为 null」再分叉一套口径。
+//
+// **AD-5 裁决（CONTRACTS-REQ-02，v0.17.0）**：四个字段改成 `*int`。
+//   - `nil` = 未提供 ⇒ 引擎按默认窗口口径（250/60/60）；
+//   - 显式 `0` 或负数 ⇒ **非法**（窗口 0 没有意义），`Validate` 拒；
+//   - 旧说法「0 = 未提供、按默认」**已废止** —— 它会把用户显式写的 0 吞成默认，
+//     与 walk-forward 窗口失效是同一类静默兜底。
 type WalkForwardParams struct {
-	TrainDays    int `json:"train_days"`
-	TestDays     int `json:"test_days"`
-	StepDays     int `json:"step_days"`
-	MinTrainDays int `json:"min_train_days"`
+	TrainDays    *int `json:"train_days"`
+	TestDays     *int `json:"test_days"`
+	StepDays     *int `json:"step_days"`
+	MinTrainDays *int `json:"min_train_days"`
+}
+
+// Validate 校验切窗参数：未提供（nil）合法，提供了就必须 > 0。
+// 关系式（min_train_days <= train_days 等）由引擎按默认合并后再校验，不在这里替它猜。
+func (p WalkForwardParams) Validate() error {
+	for _, f := range []struct {
+		name string
+		v    *int
+	}{
+		{"train_days", p.TrainDays},
+		{"test_days", p.TestDays},
+		{"step_days", p.StepDays},
+		{"min_train_days", p.MinTrainDays},
+	} {
+		if f.v != nil && *f.v <= 0 {
+			return fmt.Errorf("walk_forward_params.%s 必须是正整数（显式 0 非法；不填请省略或传 null），得到 %d", f.name, *f.v)
+		}
+	}
+	return nil
 }
 
 type WalkForwardResult struct {

@@ -7,7 +7,142 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.16.0` 已把「可缺失字段不得用值类型」纪律与守卫一次发出。
+无未发版改动：`v0.17.0` 已把 AD-1…AD-11 裁决一次发出。
+
+## [v0.17.0] - 2026-12-01
+
+MINOR 发版：**AD-1…AD-11 裁决落地**（`CONTRACTS-REQ-02` 的收尾腿）。裁决原则一句话：
+**「没填」与「填了零」是两件事** —— 只要两者在业务上可能不同就必须能区分；
+**「0 = 取默认」这种便利一律不准留**（它会把用户显式写的 0 悄悄吞掉，与 walk-forward 那次
+窗口参数失效是同一类静默兜底）。
+
+导出面 **583 → 588**（新增 5 个 `Validate` 方法）；`docs/api-surface.txt` **16 增 / 11 删**
+（5 个方法行 + 11 处字段类型指纹，逐条解释见下）；canonical hash 与既有黄金向量零改动，
+**唯一**的向量变更是 `engine` run_spec 存量请求少一段 `,"risk_free_rate":0`。
+
+### 破坏性变更（逐条：旧 → 新）
+
+- `broker`：**破坏性（类型）** `OrderRequest.LimitPrice` `float64` → `*float64`（AD-1）。
+  `nil` = 本单没有限价（市价单必须 nil）；非 nil 必须 `> 0`。新增 `OrderRequest.Validate`：
+  限价单缺价 ⇒ 400、市价单带价 ⇒ 400、限价 `<= 0` ⇒ 400、`arrival_price` 非 nil 时必须有限正数。
+  **静默忽略带价市价单会让人以为有价格保护**，所以这里选择拒绝而不是丢弃。
+- `broker`：**破坏性（类型）** `OrderState.AvgFillPrice` `float64` → `*float64`（AD-2）。
+  `nil` = 尚未成交；`partially_filled` / `filled` 必须 `> 0`，其余状态必须 nil（新增
+  `OrderState.Validate` 做状态与值的交叉校验）。旧形状下「未成交」与「均价 0」完全同形，
+  0 会被当成成本价参与计算。
+- `engine`：**破坏性（类型）** `BacktestRequest.RiskFreeRate` `float64` → `*float64`（AD-4）。
+  `nil` = 未提供（引擎按默认口径）；**显式 `0` = 0%（合法配置）**，不再被读成「取默认 3%」；
+  非 nil 必须在 `[0,1)`。
+- `engine`：**必填化（不改变类型）** `BacktestRequest.InitialCapital`（AD-3）：新增
+  `BacktestRequest.Validate` 判 `<= 0` 非法 —— 没填与填 0 都拒，**「不填就 1e6」这个默认消失**。
+  资金为 0 的回测没有意义；用指针会让「没填」与「填 0」都合法，所以刻意保持值类型 + 必填校验。
+- `domain`：**破坏性（类型）** `WalkForwardParams.TrainDays/TestDays/StepDays/MinTrainDays`
+  `int` → `*int`（AD-5）。`nil` = 未提供 ⇒ 引擎按默认（250/60/60）；**显式 `0` / 负数 ⇒ 非法**
+  （新增 `WalkForwardParams.Validate`）。**旧文档的「0 = 未提供、按默认」已废止** ——
+  那句话正是「显式 0 被吞成默认」的源头。
+- `run`：**破坏性（类型）** `ParentWindows.TrainDays/TestDays/StepDays/MinTrainDays` `int` → `*int`
+  （AD-5，与 `domain.WalkForwardParams` 同口径）；新增 `ParentWindows.Validate`。
+- `domain/market`：**破坏性（类型）** `Dividend.PayDate` `time.Time` → `*time.Time`（AD-6，
+  nil = 方案未实施）；`Stock.MarketCap` `float64` → `*float64`（AD-7，nil = 拿不到；指标类字段的
+  0 会污染加权计算）；`IndexConstituent.OutDate` `time.Time` → `*time.Time`（AD-11，nil = 仍在指数内）。
+- `domain`：**破坏性（类型）** `BacktestResult.MaxDrawdownDate` `time.Time` → `*time.Time`（AD-8，
+  nil = 无回撤，零时刻既不是合法交易日又会被导出侧当真实日期渲染）；
+  `MarketRegime.Sentiment` `float64` → `*float64`（AD-9，显式 `0` = **中性**，nil = 未计算）。
+- `risk`：**破坏性（类型 + 语义）** `ParameterBounds.DailyTurnoverCap` `float64` → `*float64`（AD-10）：
+  **`nil` = 未配置 ⇒ fail-closed（`Validate` 返回 `ErrInvalidParams`，拒跑）**；`> 0` = 上限；
+  `0` / 负数 / NaN / Inf = 非法。**明确禁止用 `0` 表示「不限」** —— 那等于把换手风控关掉。
+  这一段同时写死在字段注释与 `docs/API.md` §5.11 / `docs/api-schema.md` §3.5，防下游实现成「未配置 = 不限」。
+
+### 守卫与文档
+
+- `conformance`：**删除 `pendingScalarFields` 第三档** —— 「待裁决」不是终态，留着等于给静默失真
+  发长期居留证。`TestWireScalarFieldsDeclared` 从此是**二选一**：可选表达 / `requiredScalarFields`
+  必填登记；清单外新增字段默认红。登记表变为 **38 组 / 124 个字段**（123 + AD-3 的
+  `engine.BacktestRequest.InitialCapital`），17 个字段移入三态。
+- `docs/API.md`：§4 逐行改写 11 处字段语义 + 新增 5 个 `Validate` 方法行；§5.11 重写为
+  **裁决落地表**（AD-1…AD-11 → 裁决 + 落点）+ **逐字段 wire 影响表** + AD-10 fail-closed 的加粗警示。
+- `docs/api-schema.md` §3.5：三选一改二选一，补「裁决原则」与 AD-10 fail-closed 段。
+
+### wire 字节影响（如实登记）
+
+| 字段 | 旧报文 | 新报文 |
+|---|---|---|
+| `order_state.avg_fill_price` | 未成交恒发 `0` | nil 时**键省略** |
+| `backtest_request.risk_free_rate` | 恒发 `0` | nil 时**键省略**；显式 0% 发 `0` |
+| `order_request.limit_price` | 值 0 时省略 | nil 省略；显式 `0` 发 `0`（随后被拒） |
+| `walk_forward_params.*` / `parent_windows.*` | 恒发数字 | nil 发 `null`（无 `omitempty`，键始终在） |
+| `dividend.pay_date` / `stock.market_cap` / `index_constituent.out_date` / `market_regime.sentiment` / `backtest_result.max_drawdown_date` / `parameter_bounds.daily_turnover_cap` | 恒发零值 | nil 时**键省略** |
+
+- **唯一黄金向量变更**：`engine/runspec_test.go` 的存量请求序列化少一段 `,"risk_free_rate":0`
+  （AD-4）。已在该用例注释里逐字说明，不是回归。
+- 零改动：`risk` 的 `14ecab86…` / `873523e7…` / `63d60b0f…`（`Snapshot.Hash` 哈希原始 `Params` JSON，
+  与结构体字段类型无关）、broker 13 条 wire 向量（值都非零）、conformance `cases.json` 语料。
+
+### 判据与破坏验证（2026-12-01 本机实测）
+
+- `gofmt -l` 无新增（`risk/blacklist_test.go` 的存量未格式化与本次无关，未顺手改）；
+  `go build ./... && go vet ./... && go test ./... -count=1` 全 0；四条守卫
+  `check_api_surface` **588/588**、`check_surface_freeze` **577 = 577**（`-update` 后）、
+  `check_contract_shape` 0、`check_release_matrix` 0。
+- 破坏验证（目录副本 `%TEMP%\tw-ad17`，改坏 / 复跑 / 还原；副本内 `TestReleaseTagShipsCorpus`
+  因缺 `.git` 而红，属副本伪影）：
+  1. **AD-10：把 `nil` 实现成「不限」**（去掉 `Validate` 的 nil 分支）⇒ 红：
+     `TestDailyTurnoverCap_FailClosed_AD10`「未配置 daily_turnover_cap 必须 fail-closed（拒跑，不是「不限」）」；
+  2. **AD-3：把 `InitialCapital` 改成 `*float64`** ⇒ 红：
+     `requiredScalarFields 登记 "engine.BacktestRequest.InitialCapital" 已改成可选表达：条目过期，必须删除`；
+  3. `broker.Cash` 加未登记 `ExtraZero int` ⇒ 红：「所在结构体已登记必填清单，但本字段不在清单里」；
+  4. 登记表把 `Available` 写成 `Availble` ⇒ 红：「不是 wire 闭包里的数值/时间字段，条目过期」；
+  5. 把已可选的 `broker.OrderRequest.LimitPrice` 登记进必填 ⇒ 红：「已改成可选表达：条目过期，必须删除」。
+  五处还原后复绿。
+
+### 下游（`AD-4` / `AD-5` 必须 core + agent 同批）
+
+`tellurion`（core）：
+
+- `cmd/analysis/handlers_walkforward.go`：`RiskFreeRate float64` → `*float64`；**删掉 L107-118 的
+  `<= 0 ⇒ 填默认` 整段**（AD-5：nil = 默认，显式 0 ⇒ 400），并为 `WalkForwardParams.Validate` 接 400。
+- `cmd/analysis/handlers_backtest.go`：`InitialCapital` 改为必填（缺失或 `<= 0` ⇒ 400，不再默认 1e6）。
+- `cmd/analysis/orchestration_jobs.go`：`if req.InitialCapital > 0 { … }` 不能再「0 就省略」，改必填校验。
+- `internal/orchestrationworker/spec.go`：`specEnvelope.RiskFreeRate` → `*float64`；
+  L110-115 的 `if env.RiskFreeRate > 0` 改为 `!= nil`（否则显式 0% 被吞），`InitialCapital` 同理改成必填。
+- `cmd/dualrun/main.go`：`RiskFreeRate: *rf` → `rf`。
+- `pkg/backtest/walkforward/walkforward.go` + `oos_lock.go`：`domain.WalkForwardParams` 的四个字段
+  全链路改指针（`<= 0` 兜底、`TrainDays+TestDays`、`StepDays == 0` 判 expanding 等 80+ 处）。
+- `pkg/backtest/batch/batch.go`、`cmd/analysis/walkforward_leakage.go`：同上（窗口参数搬运）。
+- `pkg/backtest/metrics/performance.go`：`MaxDrawdownDate: maxDDDate` → `&maxDDDate`（AD-8）；
+  `pkg/backtest/engine.go` 的 `formatDrawdownDate(time.Time)` → 收 `*time.Time`（nil ⇒ `""`）。
+- `pkg/risk/regime.go` / `pkg/risk/manager.go`：`Sentiment` 写入改 `&sentiment`，日志取值处理 nil（AD-9）；
+  `pkg/backtest/engine.go` 的 `Sentiment: 0.0` 字面量改指针。
+- `pkg/backtest/engine_daily.go` / `pkg/backtest/tracker/tracker.go`：`Time("pay_date", d.PayDate)` 要处理 nil（AD-6）。
+- `pkg/brokerhttp/port.go` / `trader.go`：`LimitPrice` 构造改指针（市价单 nil），`AvgFillPrice` 读取解引用（AD-1/2）。
+- `pkg/domain`（别名到 `domain/market`）与 `internal/analysisartifact/builder.go`、`pkg/strategy/examples/value_momentum.go`：
+  `MarketCap` 改指针（AD-7）。
+
+`tellurion-agent`：
+
+- `pkg/ai/tools/builtin/walkforward_tool.go`：`domain.WalkForwardParams{TrainDays: …}` 改指针（AD-5）。
+- `pkg/ai/agents/validate_l4.go`、`cmd/ai/http_runner.go`、`pkg/ai/client/backtest_client.go`：窗口参数与
+  `risk_free_rate` 的三态透传。
+- `pkg/ai/tools/builtin/market_regime_tool.go`：`Sentiment` 改指针（AD-9）。
+
+`tellurion-data`：
+
+- `internal/store/reference.go` / `reference_write.go`：`stock.MarketCap`、`c.OutDate` 赋值改指针；
+  `nullIfZeroFloat/nullIfZeroTime` 与 `row.OutDate.IsZero()`、`Format` 全链路解引用（AD-7/11）。
+- `internal/sync/index_history.go`：`current.OutDate = day` → `&day`，排序取 `.Before` 需 nil 处理（AD-11）。
+
+`tellurion-orchestration`：
+
+- `internal/httpapi/parents.go`：`ParentWindows` 四字段改指针透传（AD-5）。
+
+`tellurion-risk`：
+
+- `internal/rule/bounds.go`：`DailyTurnoverCap` 改指针；**未配置必须拒跑，禁止映射成「不限」**（AD-10）。
+
+`tellurion-broker`：
+
+- `internal/gateway/model.go`：`LimitPrice` 参与 `json.Marshal` 时已是指针（nil ⇒ `null`），
+  需确认市价单不带该键；`internal/gateway/wire_shape_test.go` 的 golden 同步。
 
 ## [v0.16.0] - 2026-12-01
 

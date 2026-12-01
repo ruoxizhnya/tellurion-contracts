@@ -145,7 +145,7 @@ func TestParentSubmitRequest_MatchesOrchestrationEncoding(t *testing.T) {
 				Kind:           "walkforward",
 				WalkForward: &run.ParentWalkForwardRequest{
 					BaseRunSpec: json.RawMessage(`{"run_id":"run-02"}`),
-					Windows:     run.ParentWindows{TrainDays: 60, TestDays: 20, StepDays: 20, MinTrainDays: 40},
+					Windows:     run.ParentWindows{TrainDays: intPtr(60), TestDays: intPtr(20), StepDays: intPtr(20), MinTrainDays: intPtr(40)},
 					TradingDays: []string{"2026-01-02", "2026-01-05"},
 				},
 			},
@@ -180,6 +180,29 @@ func TestChildIdempotencyKey_MatchesOrchestrationRule(t *testing.T) {
 		if got := run.ChildIdempotencyKey(tc.parent, tc.index); got != tc.want {
 			t.Errorf("ChildIdempotencyKey(%q, %d) = %q，期望 %q（与编排仓派生规则不一致）",
 				tc.parent, tc.index, got, tc.want)
+		}
+	}
+}
+
+func intPtr(v int) *int { return &v }
+
+// TestParentWindowsValidate_AD5 钉住父作业侧与 domain.WalkForwardParams 同口径：
+// nil = 未提供（按默认）合法；显式 0 / 负数非法。
+func TestParentWindowsValidate_AD5(t *testing.T) {
+	if err := (run.ParentWindows{}).Validate(); err != nil {
+		t.Fatalf("全 nil 应合法，得到 %v", err)
+	}
+	if err := (run.ParentWindows{TrainDays: intPtr(60)}).Validate(); err != nil {
+		t.Fatalf("正数应合法，得到 %v", err)
+	}
+	for name, w := range map[string]run.ParentWindows{
+		"train_days=0": {TrainDays: intPtr(0)},
+		"min_train=-5": {MinTrainDays: intPtr(-5)},
+		"test_days=0":  {TestDays: intPtr(0)},
+		"step_days=-1": {StepDays: intPtr(-1)},
+	} {
+		if err := w.Validate(); err == nil {
+			t.Errorf("%s 必须拒", name)
 		}
 	}
 }

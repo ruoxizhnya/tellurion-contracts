@@ -44,11 +44,14 @@ type OHLCV struct {
 
 // Stock represents a tradable security.
 type Stock struct {
-	Symbol    string    `json:"symbol"`
-	Name      string    `json:"name"`
-	Exchange  string    `json:"exchange"`
-	Industry  string    `json:"industry"`
-	MarketCap float64   `json:"market_cap"`
+	Symbol   string `json:"symbol"`
+	Name     string `json:"name"`
+	Exchange string `json:"exchange"`
+	Industry string `json:"industry"`
+	// MarketCap 是总市值。**可缺失**：nil = 拿不到（次新股、停牌期、缺源），
+	// 0 不是兜底值（AD-7，CONTRACTS-REQ-02）——指标类字段的 0 会污染加权计算，
+	// 不能与「未采集」同形。
+	MarketCap *float64  `json:"market_cap,omitempty"`
 	ListDate  time.Time `json:"list_date"`
 	Status    string    `json:"status"` // active, suspended, delisted
 
@@ -69,8 +72,10 @@ type IndexConstituent struct {
 	IndexCode string    `json:"index_code"` // e.g. "000300.SH" (CSI 300), "000500.SH" (CSI 500), "000852.SH" (CSI 800)
 	Symbol    string    `json:"symbol"`     // stock ts_code, e.g. "000001.SZ"
 	InDate    time.Time `json:"in_date"`    // date when stock entered index
-	OutDate   time.Time `json:"out_date"`   // date when stock exited index (zero if still in)
-	Weight    float64   `json:"weight"`     // weight in index (if available from index_weight API)
+	// OutDate 是调出指数日。**可缺失**：nil = 仍在指数内（AD-11，CONTRACTS-REQ-02），
+	// 不再用零时刻冒充 —— 零时刻会让「仍是成分」被算成「一万年前就调出了」。
+	OutDate *time.Time `json:"out_date,omitempty"`
+	Weight  float64    `json:"weight"` // weight in index (if available from index_weight API)
 }
 
 // IndexDaily 是一条**指数**日线 bar（DATA-12，2026-10-16）。
@@ -115,15 +120,17 @@ type Split struct {
 
 // Dividend represents a dividend event for a stock.
 type Dividend struct {
-	ID        int64     `json:"id"`
-	Symbol    string    `json:"symbol"`
-	AnnDate   time.Time `json:"ann_date"`   // announcement date
-	RecDate   time.Time `json:"rec_date"`   // record date (shareholders as of this date receive dividend)
-	PayDate   time.Time `json:"pay_date"`   // payment date / ex-dividend date
-	DivAmt    float64   `json:"div_amt"`    // cash dividend amount per share
-	StkDiv    float64   `json:"stk_div"`    // stock dividend per share (bonus shares)
-	StkRatio  float64   `json:"stk_ratio"`  // stock split ratio
-	CashRatio float64   `json:"cash_ratio"` // cash dividend ratio
+	ID      int64     `json:"id"`
+	Symbol  string    `json:"symbol"`
+	AnnDate time.Time `json:"ann_date"` // announcement date
+	RecDate time.Time `json:"rec_date"` // record date (shareholders as of this date receive dividend)
+	// PayDate 是派息/除息日。**可缺失**：nil = 方案未实施（公告了但还没定派息日），
+	// 不是 0001-01-01（AD-6，CONTRACTS-REQ-02）。
+	PayDate   *time.Time `json:"pay_date,omitempty"`
+	DivAmt    float64    `json:"div_amt"`    // cash dividend amount per share
+	StkDiv    float64    `json:"stk_div"`    // stock dividend per share (bonus shares)
+	StkRatio  float64    `json:"stk_ratio"`  // stock split ratio
+	CashRatio float64    `json:"cash_ratio"` // cash dividend ratio
 }
 
 // Fundamental represents fundamental financial data.

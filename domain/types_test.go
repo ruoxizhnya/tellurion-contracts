@@ -34,8 +34,8 @@ func TestMarketRegime_ZeroValues(t *testing.T) {
 	if m.Volatility != "" {
 		t.Errorf("expected empty Volatility")
 	}
-	if m.Sentiment != 0 {
-		t.Error("expected zero Sentiment")
+	if m.Sentiment != nil {
+		t.Error("expected nil Sentiment（未计算 ≠ 中性 0）")
 	}
 	if !m.Timestamp.IsZero() {
 		t.Error("expected zero Timestamp")
@@ -46,7 +46,7 @@ func TestMarketRegime_JSONRoundTrip(t *testing.T) {
 	original := MarketRegime{
 		Trend:      "bull",
 		Volatility: "low",
-		Sentiment:  0.65,
+		Sentiment:  f64Ptr(0.65),
 		Timestamp:  time.Date(2024, 1, 15, 0, 0, 0, 0, time.UTC),
 	}
 
@@ -63,8 +63,8 @@ func TestMarketRegime_JSONRoundTrip(t *testing.T) {
 	if decoded.Trend != original.Trend {
 		t.Errorf("Trend mismatch")
 	}
-	if decoded.Sentiment != original.Sentiment {
-		t.Errorf("Sentiment mismatch")
+	if !f64Equal(decoded.Sentiment, original.Sentiment) {
+		t.Errorf("Sentiment mismatch：%v vs %v", decoded.Sentiment, original.Sentiment)
 	}
 }
 
@@ -91,4 +91,13 @@ func TestBacktestResult_ZeroValues(t *testing.T) {
 	if br.PortfolioValues != nil || br.Trades != nil {
 		t.Error("expected nil slices")
 	}
+}
+
+func f64Ptr(v float64) *float64 { return &v }
+
+func f64Equal(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }

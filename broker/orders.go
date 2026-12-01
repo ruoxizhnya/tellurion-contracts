@@ -14,7 +14,13 @@ type OrderRequest struct {
 	Side          Side      `json:"side"`
 	OrderType     OrderType `json:"order_type"`
 	Quantity      int       `json:"quantity"`
-	LimitPrice    float64   `json:"limit_price,omitempty"`
+	// LimitPrice 是限价单的委托价。**可缺失**：nil = 本单没有限价（市价单必须为 nil），
+	// 非 nil 必须 > 0。
+	//
+	// AD-1（CONTRACTS-REQ-02）：此前是值类型，市价单缺键与「限价填 0」在结构上同形，
+	// 消费方若把 0 当委托价就会以为有价格保护。三态 + 交叉校验（Validate）让
+	// 「市价单没有限价」合法、「限价单缺价 / 市价单带价 / 限价 <= 0」都拒。
+	LimitPrice *float64 `json:"limit_price,omitempty"`
 	// ArrivalPrice 是调用方在**决策时点捕获**的到达价（ADR-048 D5；语义与 core
 	// `pkg/ledger.PriceObservation` 的 `captured` 一致），用于事后滑点分解。
 	//
@@ -45,15 +51,20 @@ type CancelRequest struct {
 
 // OrderState 是订单的当前状态快照。
 type OrderState struct {
-	ClientOrderID     string      `json:"client_order_id"`
-	BrokerOrderID     string      `json:"broker_order_id,omitempty"`
-	Status            OrderStatus `json:"status"`
-	FilledQuantity    int         `json:"filled_quantity"`
-	AvgFillPrice      float64     `json:"avg_fill_price"`
-	RemainingQuantity int         `json:"remaining_quantity"`
-	LastUpdate        time.Time   `json:"last_update"`
-	Code              string      `json:"code,omitempty"`
-	Reason            string      `json:"reason,omitempty"`
+	ClientOrderID  string      `json:"client_order_id"`
+	BrokerOrderID  string      `json:"broker_order_id,omitempty"`
+	Status         OrderStatus `json:"status"`
+	FilledQuantity int         `json:"filled_quantity"`
+	// AvgFillPrice 是已成交部分的成交均价。**可缺失**：nil = 尚未成交（`New` / `Acked`）；
+	// 非 nil 必须 > 0，且只在 `PartiallyFilled` / `Filled` 出现。
+	//
+	// AD-2（CONTRACTS-REQ-02）：值类型时「没成交」与「均价 0」同形，0 会被当成
+	// 成本价参与计算。状态与值的交叉校验见 Validate。
+	AvgFillPrice      *float64  `json:"avg_fill_price,omitempty"`
+	RemainingQuantity int       `json:"remaining_quantity"`
+	LastUpdate        time.Time `json:"last_update"`
+	Code              string    `json:"code,omitempty"`
+	Reason            string    `json:"reason,omitempty"`
 	// ArrivalPrice 是通道**回带**的到达价，语义与 `OrderRequest.ArrivalPrice`
 	// 完全一致（nil = 未覆盖，非 nil 必须是有限正数）。回带必须逐字透传调用方
 	// 给的值：通道不得用成交价 / 收盘价 / 0 冒充到达价。

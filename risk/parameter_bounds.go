@@ -32,8 +32,14 @@ type ParameterBounds struct {
 	IndustryExposureCap float64 `json:"industry_exposure_cap"`
 	// StyleExposureCap 单风格暴露上限，(0,1]。
 	StyleExposureCap float64 `json:"style_exposure_cap"`
-	// DailyTurnoverCap 日换手上限（相对组合净值），> 0。
-	DailyTurnoverCap float64 `json:"daily_turnover_cap"`
+	// DailyTurnoverCap 是日换手上限（相对组合净值）。
+	//
+	// **AD-10 裁决（CONTRACTS-REQ-02，v0.17.0）：三态 + fail-closed，禁止 0 = 「不限」。**
+	//   - nil = **未配置** ⇒ 消费方必须**拒跑**（`Validate` 返回 `ErrInvalidParams`）；
+	//     未配置 ≠ 不限，把它读成「不限」等于把换手风控悄悄关掉；
+	//   - > 0 = 生效上限；
+	//   - `0` / 负数 / NaN / Inf = **非法值**（不是「不限」，也不是「未配置」）。
+	DailyTurnoverCap *float64 `json:"daily_turnover_cap,omitempty"`
 	// BoundsVersion 是边界版本号；改边界 = 新版本，不得原地改。
 	BoundsVersion string `json:"bounds_version"`
 
@@ -109,8 +115,12 @@ func (b ParameterBounds) Validate() error {
 		return fmt.Errorf("%w: parameter_bounds.stop_loss_min(%v) 大于 stop_loss_max(%v)",
 			ErrInvalidParams, b.StopLossMin, b.StopLossMax)
 	}
-	if math.IsNaN(b.DailyTurnoverCap) || math.IsInf(b.DailyTurnoverCap, 0) || b.DailyTurnoverCap <= 0 {
-		return fmt.Errorf("%w: parameter_bounds.daily_turnover_cap 必须为正有限值，得到 %v", ErrInvalidParams, b.DailyTurnoverCap)
+	// AD-10：未配置（nil）必须 fail-closed —— 拒跑，不得当成「不限」。
+	if b.DailyTurnoverCap == nil {
+		return fmt.Errorf("%w: parameter_bounds.daily_turnover_cap 未配置（nil）：换手风控不得当成「不限」，必须显式给出 > 0 的上限", ErrInvalidParams)
+	}
+	if math.IsNaN(*b.DailyTurnoverCap) || math.IsInf(*b.DailyTurnoverCap, 0) || *b.DailyTurnoverCap <= 0 {
+		return fmt.Errorf("%w: parameter_bounds.daily_turnover_cap 必须为正有限值，得到 %v", ErrInvalidParams, *b.DailyTurnoverCap)
 	}
 	for _, c := range []struct {
 		name string

@@ -8,10 +8,10 @@ package conformance
 // 判定方式刻意**不做自动推断**（「这个字段看起来像不像可缺失」会乱报），改为**登记式**：
 //   - 每个 wire 结构体的数值 / 时间字段，要么是可选表达（`*T` / `market.Optional[T]`），
 //     要么必须在 requiredScalarFields 里登记「必填」并写明为什么 0/零值是合法值；
-//   - 还没裁决的先放进 pendingScalarFields（必须写理由 + 待谁裁决），
-//     它只表示「已知且待裁决」，不替业务定语义；
 //   - **清单外的新字段一律红** —— 新增可缺失语义必须在三态表达与登记之间二选一；
-//   - 登记/待裁决过期（字段已改指针、字段已删、类型已不在 wire 闭包）同样红。
+//   - 登记过期（字段已改指针、字段已删、类型已不在 wire 闭包）同样红。
+//   - 原先的 pendingScalarFields（待裁决）已随 AD-1…AD-11 裁决清空并删除，
+//     不再保留「已知但不判」的第三档。
 //
 // 与 wire_tags_test 的分工：那边管「字段发不出去」，这边管「缺失被写成 0 发出去」。
 
@@ -57,8 +57,8 @@ var requiredScalarFields = map[string]scalarRule{
 		reason: "清仓作业的起止时刻与总卖出量必然产出（0 表示未卖出）",
 		fields: []string{"SoldTotal", "StartedAt", "CompletedAt"},
 	},
-	"broker.OrderRequest": {reason: "下单数量必填；限价单缺价由校验拒绝（见 pending 的 limit_price）", fields: []string{"Quantity"}},
-	"broker.OrderState":   {reason: "回报必带已成交/剩余数量与最后更新时刻（0 表示尚未成交）", fields: []string{"FilledQuantity", "RemainingQuantity", "LastUpdate"}},
+	"broker.OrderRequest": {reason: "下单数量必填；限价由 Validate 交叉校验（限价单缺价 / 市价单带价都拒）", fields: []string{"Quantity"}},
+	"broker.OrderState":   {reason: "回报必带已成交/剩余数量与最后更新时刻（未成交时 avg_fill_price 为 nil）", fields: []string{"FilledQuantity", "RemainingQuantity", "LastUpdate"}},
 	"broker.OrderAck":     {reason: "受理时刻必然存在", fields: []string{"AcceptedAt"}},
 
 	"domain.PortfolioValue": {reason: "每日净值的现金/持仓/总值与日期必然产出；0 是合法净值分量", fields: []string{"Date", "Cash", "Positions", "TotalValue"}},
@@ -80,7 +80,9 @@ var requiredScalarFields = map[string]scalarRule{
 	"domain.FeatureCatalogEntry": {reason: "目录行版本号必填", fields: []string{"Version"}},
 	"domain.ContractVersion":     {reason: "契约版本是登记表的主键成分，不允许缺失", fields: []string{"Major", "Minor"}},
 
-	"engine.SignalWeight": {reason: "信号权重必填（0 表示明确不配）", fields: []string{"Weight"}},
+	// AD-3：初始资金必填 —— 未填（零值）与显式 0 都拒，不再有「0 ⇒ 取默认」。
+	"engine.BacktestRequest": {reason: "initial_capital 必填（AD-3：未填与 0 都拒，不默认 1e6）；risk_free_rate 已改指针", fields: []string{"InitialCapital"}},
+	"engine.SignalWeight":    {reason: "信号权重必填（0 表示明确不配）", fields: []string{"Weight"}},
 	"engine.BacktestResponse": {
 		reason: "回测响应是结果投影：指标恒有值（未定义走 undefined_metrics），生效本金必回显",
 		fields: []string{
@@ -96,14 +98,14 @@ var requiredScalarFields = map[string]scalarRule{
 	},
 	"market.Dividend":         {reason: "公告日/股权登记日与分红金额必填；0 表示纯送转或纯现金", fields: []string{"ID", "AnnDate", "RecDate", "DivAmt", "StkDiv", "StkRatio", "CashRatio"}},
 	"market.Split":            {reason: "拆股公告与除权日必填；比例 0 表示该侧不发生", fields: []string{"ID", "TradeDate", "AnnDate", "StkDivRatio", "CashDivRatio"}},
-	"market.Stock":            {reason: "上市日必填（缺市值见 pending 的 market_cap）", fields: []string{"ListDate"}},
-	"market.IndexConstituent": {reason: "成分股权重、纳入日与源侧主键必填；调出日见 pending", fields: []string{"ID", "Weight", "InDate"}},
+	"market.Stock":            {reason: "上市日必填；market_cap 已改指针（AD-7：拿不到 ≠ 0 市值）", fields: []string{"ListDate"}},
+	"market.IndexConstituent": {reason: "成分股权重、纳入日与源侧主键必填；out_date 已改指针（AD-11）", fields: []string{"ID", "Weight", "InDate"}},
 	"market.IndexDaily":       {reason: "指数收盘与成交量必填；其余价格已用指针表达缺失", fields: []string{"Close", "Volume", "AsOf", "TradeDate"}},
 	"market.Fundamental":      {reason: "可得日必填（PIT 锚点）；披露日已用指针表达未知", fields: []string{"Date"}},
 	"market.FundamentalData":  {reason: "财报行的报告期/披露日/可得日/落库时刻与主键必填", fields: []string{"ID", "AnnDate", "EndDate", "TradeDate", "CreatedAt"}},
-	"domain.MarketRegime":     {reason: "状态识别结果必带观测时刻（情绪分见 pending）", fields: []string{"Timestamp"}},
+	"domain.MarketRegime":     {reason: "状态识别结果必带观测时刻；sentiment 已改指针（AD-9：0 = 中性，nil = 未计算）", fields: []string{"Timestamp"}},
 
-	"risk.ParameterBounds": {reason: "风控上限恒有值（0 不作为「不限」的哨兵；可选熔断阈值已用指针）", fields: []string{"MaxPositionWeight", "MaxLeverage", "StopLossMin", "StopLossMax", "IndustryExposureCap", "StyleExposureCap"}},
+	"risk.ParameterBounds": {reason: "风控上限恒有值（0 不作为「不限」的哨兵）；熔断阈值与 daily_turnover_cap 已用指针（后者 nil 拒跑，见 Validate）", fields: []string{"MaxPositionWeight", "MaxLeverage", "StopLossMin", "StopLossMax", "IndustryExposureCap", "StyleExposureCap"}},
 	"risk.Snapshot":        {reason: "快照生成时刻必填", fields: []string{"CreatedAt"}},
 	"risk.SnapshotRule":    {reason: "规则修订号必填", fields: []string{"Revision"}},
 	"risk.BlacklistEntry": {
@@ -116,30 +118,12 @@ var requiredScalarFields = map[string]scalarRule{
 	"dataprotocol.UnifiedDataPoint": {reason: "归属时刻与落库时刻由调用方注入，必填；可见时刻已改指针", fields: []string{"TradeTime", "IngestTime"}},
 }
 
-// pendingScalarFields 是**已知、但业务语义待裁决**的字段（不是豁免）。
-//
-// 放进来的含义只有一个：这个字段「缺失该不该可表达」需要主任裁决，本单不替业务决定。
-// 裁决后要么改成 `*T` / `market.Optional[T]`，要么迁移到 requiredScalarFields 并写理由。
-var pendingScalarFields = map[string]string{
-	"broker.OrderRequest.LimitPrice":        "市价单没有限价：今天缺键与 0 都是 0，消费方按 order_type 判读；是否改 *float64 待裁决（AD-1）",
-	"broker.OrderState.AvgFillPrice":        "未成交时无均价：0 与非零成交价可分，但「均价 0」与「未成交」在结构上同形；是否改 *float64 待裁决（AD-2）",
-	"engine.BacktestRequest.InitialCapital": "0 本金非法，现由 core 视为「取默认 1e6」；改成 *float64 还是必填校验待裁决（AD-3）",
-	"engine.BacktestRequest.RiskFreeRate":   "core 现在把 0 当「取默认 3%」，但 0% 风险利率是合法配置；是否改 *float64、显式 0 是否生效待裁决（AD-4）",
-	"domain.WalkForwardParams.TrainDays":    "文档写「0 = 未提供、按默认口径」，但窗口 0 非法；是否改 *int 待裁决（AD-5，涉及 core/agent 报文字节）",
-	"domain.WalkForwardParams.TestDays":     "同上（AD-5）",
-	"domain.WalkForwardParams.StepDays":     "同上（AD-5）",
-	"domain.WalkForwardParams.MinTrainDays": "同上（AD-5）",
-	"run.ParentWindows.TrainDays":           "父作业窗口参数与 WalkForwardParams 同口径，需一并裁决（AD-5）",
-	"run.ParentWindows.TestDays":            "同上（AD-5）",
-	"run.ParentWindows.StepDays":            "同上（AD-5）",
-	"run.ParentWindows.MinTrainDays":        "同上（AD-5）",
-	"market.Dividend.PayDate":               "分红方案未实施时可能没有派息日；零日期与非零日期可分，但「未公布」无法与「同日」区分；是否改 *time.Time 待裁决（AD-6）",
-	"market.Stock.MarketCap":                "次新股/停牌期可能拿不到市值；0 市值与「未采集」同形；是否改 *float64 待裁决（AD-7）",
-	"domain.BacktestResult.MaxDrawdownDate": "无回撤时取零时刻；零日期不是合法交易日，但是否改指针取决于导出侧口径（AD-8）",
-	"domain.MarketRegime.Sentiment":         "0 是「中性」的合法取值，也可能表示「未计算」；是否改 *float64 待裁决（AD-9）",
-	"market.IndexConstituent.OutDate":       "成分股仍在指数内时没有调出日：零时刻被当作「未调出」哨兵；是否改 *time.Time 待裁决（AD-11）",
-	"risk.ParameterBounds.DailyTurnoverCap": "0 可能表示「不限制」也可能表示「未配置」；语义待裁决（AD-10）",
-}
+// 历史：AD-1…AD-11 于 2026-12-01 由主任逐条裁决，原 `pendingScalarFields`（「已知待裁决」第三档）
+// 已整体删除——**「待裁决」不是一种终态**，留着它等于给静默失真发长期居留证。裁决结果：
+//   - 改三态：LimitPrice / AvgFillPrice / RiskFreeRate / WalkForwardParams.* / ParentWindows.* /
+//     Dividend.PayDate / Stock.MarketCap / MaxDrawdownDate / Sentiment / DailyTurnoverCap /
+//     IndexConstituent.OutDate（见各字段注释与 docs/API.md §5.11）；
+//   - 仍必填：BacktestRequest.InitialCapital（未填与 0 都拒，见 engine.BacktestRequest 登记）。
 
 // TestWireScalarFieldsDeclared 是 R2 的判据：wire 闭包里每个数值/时间字段
 // 必须显式二选一（可选表达 / 必填登记），清单外一律红。
@@ -196,13 +180,10 @@ func TestWireScalarFieldsDeclared(t *testing.T) {
 		walk(root, typePath(root), 0)
 	}
 
-	// 每个数值/时间字段：可选 / 必填登记 / 待裁决，三选一，否则红。
+	// 每个数值/时间字段：可选 或 必填登记，二选一，否则红。
 	for key := range seenScalars {
 		structName := key[:strings.LastIndex(key, ".")]
 		fieldName := key[strings.LastIndex(key, ".")+1:]
-		if _, ok := pendingScalarFields[key]; ok {
-			continue
-		}
 		rule, ok := requiredScalarFields[structName]
 		if !ok {
 			t.Errorf("%s：新建/未登记的 wire 数值字段。请二选一：改成 `*T` / `market.Optional[T]` 表达可缺失，或在 requiredScalarFields 登记「必填」并写理由", key)
@@ -230,20 +211,6 @@ func TestWireScalarFieldsDeclared(t *testing.T) {
 			case !seenScalars[key]:
 				t.Errorf("requiredScalarFields 登记 %q 不是 wire 闭包里的数值/时间字段（字段已删或改名，条目过期）", key)
 			}
-		}
-	}
-	for key, reason := range pendingScalarFields {
-		if strings.TrimSpace(reason) == "" {
-			t.Errorf("pendingScalarFields 条目 %q 没有理由/裁决编号", key)
-		}
-		if optional[key] {
-			t.Errorf("pendingScalarFields 条目 %q 已改成可选表达：条目过期，必须删除", key)
-		}
-		if !seenScalars[key] {
-			t.Errorf("pendingScalarFields 条目 %q 不是 wire 闭包里的数值/时间字段（字段已删或改名）", key)
-		}
-		if rule, ok := requiredScalarFields[key[:strings.LastIndex(key, ".")]]; ok && containsString(rule.fields, key[strings.LastIndex(key, ".")+1:]) {
-			t.Errorf("pendingScalarFields 条目 %q 同时出现在必填清单里：同字段只能有一种裁决", key)
 		}
 	}
 }

@@ -32,6 +32,7 @@ package run
 
 import (
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"time"
 )
@@ -106,11 +107,33 @@ type ParentWalkForwardRequest struct {
 }
 
 // ParentWindows 是 walkforward 的窗口切分参数。
+//
+// **AD-5 裁决（CONTRACTS-REQ-02，v0.17.0）**：四个字段是 `*int`。
+// nil = 未提供（按默认口径）；显式 0 / 负数非法（窗口 0 无意义），`Validate` 拒。
+// 旧说法「0 = 未提供」已废止。与 `domain.WalkForwardParams` 保持同口径。
 type ParentWindows struct {
-	TrainDays    int `json:"train_days"`
-	TestDays     int `json:"test_days"`
-	StepDays     int `json:"step_days"`
-	MinTrainDays int `json:"min_train_days"`
+	TrainDays    *int `json:"train_days"`
+	TestDays     *int `json:"test_days"`
+	StepDays     *int `json:"step_days"`
+	MinTrainDays *int `json:"min_train_days"`
+}
+
+// Validate 校验切窗参数：nil 合法，提供了就必须 > 0。
+func (w ParentWindows) Validate() error {
+	for _, f := range []struct {
+		name string
+		v    *int
+	}{
+		{"train_days", w.TrainDays},
+		{"test_days", w.TestDays},
+		{"step_days", w.StepDays},
+		{"min_train_days", w.MinTrainDays},
+	} {
+		if f.v != nil && *f.v <= 0 {
+			return fmt.Errorf("walk_forward.%s 必须是正整数（显式 0 非法；不填请省略或传 null），得到 %d", f.name, *f.v)
+		}
+	}
+	return nil
 }
 
 const (

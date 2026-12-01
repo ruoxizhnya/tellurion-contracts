@@ -294,3 +294,37 @@ func TestParameterBoundsFrozenParamKeys(t *testing.T) {
 		t.Fatalf("冻结词典变了：\n得到 %v\n期望 %v\n加字段是 MINOR 决策，请同时更新本清单、docs/API.md 与 CHANGELOG", got, want)
 	}
 }
+
+// TestDailyTurnoverCap_FailClosed_AD10 钉住 AD-10：daily_turnover_cap 未配置（nil）
+// 必须 fail-closed（拒跑），**严禁**读成「不限」；显式 0 也是非法值。
+func TestDailyTurnoverCap_FailClosed_AD10(t *testing.T) {
+	const withoutCap = `{
+		"max_position_weight": 0.15, "max_leverage": 1,
+		"stop_loss_min": 0.02, "stop_loss_max": 0.15,
+		"industry_exposure_cap": 0.3, "style_exposure_cap": 0.35,
+		"bounds_version": "pb-v1"
+	}`
+	if _, err := ParseParameterBounds(json.RawMessage(withoutCap)); !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("未配置 daily_turnover_cap 必须 fail-closed（拒跑，不是「不限」），得到 %v", err)
+	}
+
+	const zeroCap = `{
+		"max_position_weight": 0.15, "max_leverage": 1,
+		"stop_loss_min": 0.02, "stop_loss_max": 0.15,
+		"industry_exposure_cap": 0.3, "style_exposure_cap": 0.35,
+		"daily_turnover_cap": 0, "bounds_version": "pb-v1"
+	}`
+	if _, err := ParseParameterBounds(json.RawMessage(zeroCap)); !errors.Is(err, ErrInvalidParams) {
+		t.Fatalf("显式 0 的 daily_turnover_cap 必须非法（0 不是「不限」），得到 %v", err)
+	}
+
+	const goodCap = `{
+		"max_position_weight": 0.15, "max_leverage": 1,
+		"stop_loss_min": 0.02, "stop_loss_max": 0.15,
+		"industry_exposure_cap": 0.3, "style_exposure_cap": 0.35,
+		"daily_turnover_cap": 0.5, "bounds_version": "pb-v1"
+	}`
+	if _, err := ParseParameterBounds(json.RawMessage(goodCap)); err != nil {
+		t.Fatalf("显式正上限应合法，得到 %v", err)
+	}
+}

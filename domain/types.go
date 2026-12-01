@@ -26,8 +26,10 @@ const (
 
 // MarketRegime represents detected market regime
 type MarketRegime struct {
-	Trend      string    `json:"trend"`      // "bull", "bear", "sideways"
-	Volatility string    `json:"volatility"` // "low", "medium", "high"
-	Sentiment  float64   `json:"sentiment"`  // -1.0 to 1.0
-	Timestamp  time.Time `json:"timestamp"`
+	Trend      string `json:"trend"`      // "bull", "bear", "sideways"
+	Volatility string `json:"volatility"` // "low", "medium", "high"
+	// Sentiment 是情绪分（-1.0…1.0）。**可缺失**：nil = 未计算；显式 0 = 中性
+	// （AD-9，CONTRACTS-REQ-02）—— 0 是「中性」的确切含义，不能被当成「没算」。
+	Sentiment *float64  `json:"sentiment,omitempty"`
+	Timestamp time.Time `json:"timestamp"`
 }

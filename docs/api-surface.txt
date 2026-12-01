@@ -15,8 +15,10 @@ broker/OrderMarket OrderType
 broker/OrderPartiallyFilled OrderStatus
 broker/OrderPending OrderStatus
 broker/OrderRejected OrderStatus
-broker/OrderRequest struct{ClientOrderID string; AccountID string; Symbol string; Side Side; OrderType OrderType; Quantity int; LimitPrice float64; ArrivalPrice *float64}
-broker/OrderState struct{ClientOrderID string; BrokerOrderID string; Status OrderStatus; FilledQuantity int; AvgFillPrice float64; RemainingQuantity int; LastUpdate time.Time; Code string; Reason string; ArrivalPrice *float64}
+broker/OrderRequest struct{ClientOrderID string; AccountID string; Symbol string; Side Side; OrderType OrderType; Quantity int; LimitPrice *float64; ArrivalPrice *float64}
+broker/OrderRequest.Validate() error
+broker/OrderState struct{ClientOrderID string; BrokerOrderID string; Status OrderStatus; FilledQuantity int; AvgFillPrice *float64; RemainingQuantity int; LastUpdate time.Time; Code string; Reason string; ArrivalPrice *float64}
+broker/OrderState.Validate() error
 broker/OrderStatus string
 broker/OrderStatus.Terminal() bool
 broker/OrderStatus.Valid() bool
@@ -52,7 +54,7 @@ domain/(*ContractRegistry).Declare(ContractDescriptor) error
 domain/(*FeatureCatalog).Entries() []FeatureCatalogEntry
 domain/(*FeatureCatalog).Lookup(string) (FeatureCatalogEntry, bool)
 domain/(*FeatureCatalog).Register(FeatureCatalogEntry) error
-domain/BacktestResult struct{StartDate time.Time; EndDate time.Time; TotalReturn float64; AnnualReturn float64; SharpeRatio float64; SortinoRatio float64; MaxDrawdown float64; MaxDrawdownDate time.Time; WinRate float64; TotalTrades int; WinTrades int; LoseTrades int; AvgHoldingDays float64; CalmarRatio float64; PortfolioValues []PortfolioValue; Trades []Trade; UniverseMaxSize *int; InvalidReasons []string}
+domain/BacktestResult struct{StartDate time.Time; EndDate time.Time; TotalReturn float64; AnnualReturn float64; SharpeRatio float64; SortinoRatio float64; MaxDrawdown float64; MaxDrawdownDate *time.Time; WinRate float64; TotalTrades int; WinTrades int; LoseTrades int; AvgHoldingDays float64; CalmarRatio float64; PortfolioValues []PortfolioValue; Trades []Trade; UniverseMaxSize *int; InvalidReasons []string}
 domain/BuiltinFactorHypotheses []FactorHypothesis
 domain/CheckCompatibility(ContractKind, ContractVersion, ContractVersion) Compatibility
 domain/Compatibility struct{Compatible bool; Breaking bool; Reason string}
@@ -122,7 +124,7 @@ domain/IntentEnvelope struct{Hypothesis string; Rationale string; ParamPackage P
 domain/IntentEnvelope.Validate() error
 domain/MacroSeries struct{Indicator string; Freq string; ObsDate time.Time; Value float64; Unit string; Source string; AsOf time.Time}
 domain/MarketActivity struct{Symbol string; TradeDate time.Time; TurnoverRate *float64; TurnoverRateF *float64; VolumeRatio *float64; Source string; AsOf time.Time}
-domain/MarketRegime struct{Trend string; Volatility string; Sentiment float64; Timestamp time.Time}
+domain/MarketRegime struct{Trend string; Volatility string; Sentiment *float64; Timestamp time.Time}
 domain/NewContractRegistry() *ContractRegistry
 domain/NewFeatureCatalog() *FeatureCatalog
 domain/NewFeatureKey(FeatureKeySpec) (FeatureKey[T], error)
@@ -143,7 +145,8 @@ domain/TimedValue[T any] struct{eventTime time.Time; knowledgeTime time.Time; va
 domain/Trade struct{ID string; Symbol string; Direction Direction; Quantity float64; Price float64; Commission float64; TransferFee float64; StampTax float64; Timestamp time.Time; PendingQty float64; FilledQty float64}
 domain/UndefinedMetric struct{Metric string; Reason string}
 domain/UndefinedMetricNames([]UndefinedMetric) []string
-domain/WalkForwardParams struct{TrainDays int; TestDays int; StepDays int; MinTrainDays int}
+domain/WalkForwardParams struct{TrainDays *int; TestDays *int; StepDays *int; MinTrainDays *int}
+domain/WalkForwardParams.Validate() error
 domain/WalkForwardReport struct{StrategyID string; Universe string; Windows []*WalkForwardResult; AvgTestSharpe float64; AvgTestReturn float64; AvgTestMaxDD float64; AvgDegradation float64; PassRate float64; OverallPass bool; StdTestSharpe float64; StdDegradation float64; OverfitScore float64; ProbNoOverfit float64; StabilityScore float64; UndefinedMetrics []UndefinedMetric}
 domain/WalkForwardReport.MarshalJSON() ([]byte, error)
 domain/WalkForwardResult struct{WindowIndex int; TrainStart string; TrainEnd string; TestStart string; TestEnd string; TrainResult *BacktestResult; TestResult *BacktestResult; TrainSharpe float64; TestSharpe float64; TestReturn float64; TestMaxDrawdown float64; OOSvsTrain float64; UndefinedMetrics []UndefinedMetric}
@@ -152,7 +155,7 @@ domain/market/(*MarketBar).UnmarshalJSON([]byte) error
 domain/market/(*Optional).UnmarshalJSON([]byte) error
 domain/market/AsiaShanghai = time.FixedZone("Asia/Shanghai", 8*60*60)
 domain/market/DailyVisibleAt(time.Time) time.Time
-domain/market/Dividend struct{ID int64; Symbol string; AnnDate time.Time; RecDate time.Time; PayDate time.Time; DivAmt float64; StkDiv float64; StkRatio float64; CashRatio float64}
+domain/market/Dividend struct{ID int64; Symbol string; AnnDate time.Time; RecDate time.Time; PayDate *time.Time; DivAmt float64; StkDiv float64; StkRatio float64; CashRatio float64}
 domain/market/Event interface{EventType func() EventType; EventTimestampUTCms func() int64; Sequence func() uint64; Validate func() error}
 domain/market/EventType string
 domain/market/EventType.String() string
@@ -190,7 +193,7 @@ domain/market/FrequencySpec.String() string
 domain/market/FrequencySpec.Valid() bool
 domain/market/Fundamental struct{Symbol string; Date time.Time; AnnDate *time.Time; PE *float64; PB *float64; PS *float64; ROE *float64; ROA *float64; DebtToEquity *float64; GrossMargin *float64; NetMargin *float64; Revenue *float64; NetProfit *float64; TotalAssets *float64; TotalLiab *float64}
 domain/market/FundamentalData struct{ID int; TsCode string; TradeDate time.Time; AnnDate time.Time; EndDate time.Time; PE *float64; PB *float64; PS *float64; ROE *float64; ROA *float64; DebtToEquity *float64; GrossMargin *float64; NetMargin *float64; Revenue *float64; NetProfit *float64; TotalAssets *float64; TotalLiab *float64; CreatedAt time.Time}
-domain/market/IndexConstituent struct{ID int64; IndexCode string; Symbol string; InDate time.Time; OutDate time.Time; Weight float64}
+domain/market/IndexConstituent struct{ID int64; IndexCode string; Symbol string; InDate time.Time; OutDate *time.Time; Weight float64}
 domain/market/IndexDaily struct{Code string; TradeDate time.Time; Open *float64; High *float64; Low *float64; Close float64; PreClose *float64; Change *float64; PctChg *float64; Volume float64; Turnover *float64; Source string; AsOf time.Time}
 domain/market/IntradayVisibleAt(time.Time, int) time.Time
 domain/market/KnownFrequencies() []Frequency
@@ -265,7 +268,7 @@ domain/market/SignalEvent.Validate() error
 domain/market/SignalEvent.VisibleAt() time.Time
 domain/market/Some(T) Optional[T]
 domain/market/Split struct{ID int64; Symbol string; TradeDate time.Time; AnnDate time.Time; StkDivRatio float64; CashDivRatio float64; Currency string}
-domain/market/Stock struct{Symbol string; Name string; Exchange string; Industry string; MarketCap float64; ListDate time.Time; Status string; DelistDate *time.Time}
+domain/market/Stock struct{Symbol string; Name string; Exchange string; Industry string; MarketCap *float64; ListDate time.Time; Status string; DelistDate *time.Time}
 domain/market/TimeSemantics string
 domain/market/TimeSemantics.RequiresExpression() bool
 domain/market/TimeSemantics.String() string
@@ -312,9 +315,10 @@ engine/ActionShort Action
 engine/Actions() []Action
 engine/AdjustmentAnchorDigestsHash([]string) string
 engine/ArtifactHash([]byte) string
-engine/BacktestRequest struct{Strategy string; StockPool []string; IndexCode string; StartDate string; EndDate string; InitialCapital float64; RiskFreeRate float64; Kernel string; FillTiming string; EngineParams map[string]any; Signals []SignalWeight; StrategyRef string; StrategyParams map[string]any; RunID string}
+engine/BacktestRequest struct{Strategy string; StockPool []string; IndexCode string; StartDate string; EndDate string; InitialCapital float64; RiskFreeRate *float64; Kernel string; FillTiming string; EngineParams map[string]any; Signals []SignalWeight; StrategyRef string; StrategyParams map[string]any; RunID string}
 engine/BacktestRequest.EffectiveFillTiming() FillTiming
 engine/BacktestRequest.EffectiveKernel() string
+engine/BacktestRequest.Validate() error
 engine/BacktestRequest.ValidateRunSpec() error
 engine/BacktestResponse struct{ID string; Status string; Strategy string; StrategyGitHash string; StartDate string; EndDate string; TotalReturn float64; AnnualReturn float64; SharpeRatio float64; SortinoRatio float64; MaxDrawdown float64; MaxDrawdownDate string; WinRate float64; TotalTrades int; WinTrades int; LoseTrades int; AvgHoldingDays float64; CalmarRatio float64; StartedAt string; CompletedAt string; Error string; PortfolioValues []domain.PortfolioValue; Trades []domain.Trade; StockPool []string; InitialCapital float64; FillTiming string; InvalidReasons []string; UniverseMaxSize *int; KnownBias []string}
 engine/BacktestRunner interface{RunBacktest func(context.Context, string, []string, string, string) (*domain.BacktestResult, error)}
@@ -523,7 +527,7 @@ risk/ErrInvalidRuleType = errors.New("rule type is not in the frozen enum")
 risk/ErrInvalidScope = errors.New("scope is not in the frozen enum")
 risk/ErrSnapshotMismatch = errors.New("snapshot hash does not match content")
 risk/MaxParamsBytes = 64 << 10
-risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; StopLossMin float64; StopLossMax float64; IndustryExposureCap float64; StyleExposureCap float64; DailyTurnoverCap float64; BoundsVersion string; MaxDrawdownLimit *float64; DailyLossLimit *float64; ConsecutiveLossLimit *int}
+risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; StopLossMin float64; StopLossMax float64; IndustryExposureCap float64; StyleExposureCap float64; DailyTurnoverCap *float64; BoundsVersion string; MaxDrawdownLimit *float64; DailyLossLimit *float64; ConsecutiveLossLimit *int}
 risk/ParameterBounds.MissingCircuitThresholds() []string
 risk/ParameterBounds.Validate() error
 risk/ParseParameterBounds(json.RawMessage) (ParameterBounds, error)
@@ -564,7 +568,8 @@ run/ParamTypeString ParamType
 run/ParentBatchRequest struct{BaseRunSpec json.RawMessage; Grid map[string][]json.RawMessage}
 run/ParentSubmitRequest struct{IdempotencyKey string; Kind string; Batch *ParentBatchRequest; WalkForward *ParentWalkForwardRequest}
 run/ParentWalkForwardRequest struct{BaseRunSpec json.RawMessage; Windows ParentWindows; TradingDays []string}
-run/ParentWindows struct{TrainDays int; TestDays int; StepDays int; MinTrainDays int}
+run/ParentWindows struct{TrainDays *int; TestDays *int; StepDays *int; MinTrainDays *int}
+run/ParentWindows.Validate() error
 run/ProvenanceView struct{RunID string; RunSpecHash string; DatasetSnapshotHash string; RiskRulesHash string; StrategyRef string; ArtifactURI *string; ArtifactHash *string; VersionHash *string; ParamsHash string; Seed *int64; Kernel string; EngineVersion string; FillTiming string; ResultStatus *string; CreatedAt *time.Time}
 run/StrategyManifest struct{StrategyID string; Version string; Frequency market.Frequency; Universe []string; RequiredFeatures []FeatureRequirement; Params []ParamSchema; DataDependencies []DataDependency}
 run/StrategyManifest.FeatureNames() []string

@@ -169,6 +169,8 @@ func TestWalkForwardReport_Decode_ExposesUndefined(t *testing.T) {
 	}
 }
 
+func intPtr(v int) *int { return &v }
+
 // TestWalkForwardParams_JSONTags 钉住切窗参数的线上键名（2026-12-01 补 tag）。
 //
 // 修的是什么：没有 json tag 时 `{"train_days":60}` 会被 `encoding/json` 静默丢弃
@@ -183,8 +185,9 @@ func TestWalkForwardParams_JSONTags(t *testing.T) {
 	if err := dec.Decode(&params); err != nil {
 		t.Fatalf("snake_case 键必须能绑上（严格模式下也不得报未知字段）: %v", err)
 	}
-	if want := (WalkForwardParams{TrainDays: 60, TestDays: 20, StepDays: 20, MinTrainDays: 30}); params != want {
-		t.Fatalf("解码结果 = %+v，期望 %+v —— tag 没生效时这里会是全 0", params, want)
+	want := WalkForwardParams{TrainDays: intPtr(60), TestDays: intPtr(20), StepDays: intPtr(20), MinTrainDays: intPtr(30)}
+	if !reflect.DeepEqual(params, want) {
+		t.Fatalf("解码结果 = %+v，期望 %+v —— tag 没生效时这里会是全 nil", params, want)
 	}
 
 	raw, err := json.Marshal(params)
@@ -208,5 +211,27 @@ func TestWalkForwardParams_EveryFieldTagged(t *testing.T) {
 	}
 	if typ.NumField() != len(want) {
 		t.Fatalf("字段数 = %d，期望 %d —— 加字段请同时补 tag 与本清单", typ.NumField(), len(want))
+	}
+}
+
+// TestWalkForwardParams_Validate 钉住 AD-5：nil = 未提供（按默认）合法；
+// 显式 0 / 负数非法。旧语义「0 = 未提供」已废止，不得复活。
+func TestWalkForwardParams_Validate(t *testing.T) {
+	if err := (WalkForwardParams{}).Validate(); err != nil {
+		t.Fatalf("全 nil 应合法（按默认窗口），得到 %v", err)
+	}
+	if err := (WalkForwardParams{TrainDays: intPtr(60)}).Validate(); err != nil {
+		t.Fatalf("部分提供且为正数应合法，得到 %v", err)
+	}
+	for name, p := range map[string]WalkForwardParams{
+		"train_days=0":   {TrainDays: intPtr(0)},
+		"test_days=-1":   {TestDays: intPtr(-1)},
+		"step_days=0":    {StepDays: intPtr(0)},
+		"min_train=0":    {MinTrainDays: intPtr(0)},
+		"mixed 60 and 0": {TrainDays: intPtr(60), TestDays: intPtr(0)},
+	} {
+		if err := p.Validate(); err == nil {
+			t.Errorf("%s 必须拒（窗口 0/负数无意义）", name)
+		}
 	}
 }

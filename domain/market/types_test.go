@@ -3,6 +3,7 @@ package market
 import (
 	"context"
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -30,7 +31,7 @@ func TestOHLCV_JSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
-	if decoded != original {
+	if !reflect.DeepEqual(decoded, original) {
 		t.Fatalf("round-trip mismatch:\n  original=%+v\n  decoded =%+v", original, decoded)
 	}
 }
@@ -42,7 +43,7 @@ func TestStock_JSONRoundTrip(t *testing.T) {
 		Name:      "浦发银行",
 		Exchange:  "SH",
 		Industry:  "银行",
-		MarketCap: 3.5e10,
+		MarketCap: f64Ptr(3.5e10),
 		ListDate:  time.Date(1999, 11, 10, 0, 0, 0, 0, time.UTC),
 		Status:    "active",
 	}
@@ -54,7 +55,7 @@ func TestStock_JSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
-	if decoded != original {
+	if !reflect.DeepEqual(decoded, original) {
 		t.Fatalf("round-trip mismatch:\n  original=%+v\n  decoded =%+v", original, decoded)
 	}
 }
@@ -66,7 +67,7 @@ func TestIndexConstituent_JSONRoundTrip(t *testing.T) {
 		IndexCode: "000300.SH",
 		Symbol:    "000001.SZ",
 		InDate:    time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC),
-		OutDate:   time.Time{}, // zero value (still in index)
+		OutDate:   nil, // nil = 仍在指数内（零时刻不再冒充）
 		Weight:    0.025,
 	}
 	data, err := json.Marshal(original)
@@ -77,7 +78,7 @@ func TestIndexConstituent_JSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
-	if decoded != original {
+	if !reflect.DeepEqual(decoded, original) {
 		t.Fatalf("round-trip mismatch:\n  original=%+v\n  decoded =%+v", original, decoded)
 	}
 }
@@ -101,7 +102,7 @@ func TestSplit_JSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
-	if decoded != original {
+	if !reflect.DeepEqual(decoded, original) {
 		t.Fatalf("round-trip mismatch:\n  original=%+v\n  decoded =%+v", original, decoded)
 	}
 }
@@ -113,7 +114,7 @@ func TestDividend_JSONRoundTrip(t *testing.T) {
 		Symbol:    "600519.SH",
 		AnnDate:   time.Date(2025, 3, 28, 0, 0, 0, 0, time.UTC),
 		RecDate:   time.Date(2025, 4, 15, 0, 0, 0, 0, time.UTC),
-		PayDate:   time.Date(2025, 4, 16, 0, 0, 0, 0, time.UTC),
+		PayDate:   timePtr(time.Date(2025, 4, 16, 0, 0, 0, 0, time.UTC)),
 		DivAmt:    25.91,
 		StkDiv:    0.0,
 		StkRatio:  1.0,
@@ -127,7 +128,7 @@ func TestDividend_JSONRoundTrip(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatalf("Unmarshal failed: %v", err)
 	}
-	if decoded != original {
+	if !reflect.DeepEqual(decoded, original) {
 		t.Fatalf("round-trip mismatch:\n  original=%+v\n  decoded =%+v", original, decoded)
 	}
 }
@@ -328,3 +329,7 @@ func TestProvider_IsInterface(t *testing.T) {
 		t.Fatalf("nilProvider should satisfy Provider, got %T", p)
 	}
 }
+
+func f64Ptr(v float64) *float64 { return &v }
+
+func timePtr(t time.Time) *time.Time { return &t }
