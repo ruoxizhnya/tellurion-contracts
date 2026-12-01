@@ -3,6 +3,8 @@ package risk
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -117,5 +119,178 @@ func TestParameterBoundsParse(t *testing.T) {
 				t.Fatalf("错误必须可 errors.Is(ErrInvalidParams)，得到 %v", err)
 			}
 		})
+	}
+}
+
+// boundsBaseJSON 是不含熔断阈值的合法边界（v0.11.0 已发出的形状）。
+// 它同时是「加可选字段不得破坏既有快照」这条不变量的事实来源。
+const boundsBaseJSON = `{
+	"max_position_weight": 0.15, "max_leverage": 1,
+	"stop_loss_min": 0.02, "stop_loss_max": 0.15,
+	"industry_exposure_cap": 0.3, "style_exposure_cap": 0.35,
+	"daily_turnover_cap": 0.5, "bounds_version": "pb-v1"
+}`
+
+// TestCircuitParams 是 E-V36-1 的 contracts 腿（I-V36.P2 / ADR-046 D5）：
+// 熔断阈值必须能作为 `parameter_bounds` 的**可选**字段承载，且「未登记」与
+// 「登记为 0」必须可区分（缺省退化成 0 = 熔断静默失效，这正是本单要挡的）。
+func TestCircuitParams(t *testing.T) {
+	t.Run("旧快照缺省：三阈值均未登记且不是 0", func(t *testing.T) {
+		bounds, err := ParseParameterBounds(json.RawMessage(boundsBaseJSON))
+		if err != nil {
+			t.Fatalf("v0.11.0 形状的边界必须仍可解析（纯加法），得到 %v", err)
+		}
+		if bounds.MaxDrawdownLimit != nil || bounds.DailyLossLimit != nil || bounds.ConsecutiveLossLimit != nil {
+			t.Fatalf("缺键必须是 nil（未登记），得到 %+v", bounds)
+		}
+		// nil 与「指向 0」必须区分：后者是非法输入，前者是「按保守默认并告警」。
+		zero := 0.0
+		if bounds.MaxDrawdownLimit != nil && *bounds.MaxDrawdownLimit == zero {
+			t.Fatal("未登记不得退化成 0 —— 那等于把熔断关掉")
+		}
+		want := []string{"max_drawdown_limit", "daily_loss_limit", "consecutive_loss_limit"}
+		if got := bounds.MissingCircuitThresholds(); !reflect.DeepEqual(got, want) {
+			t.Fatalf("MissingCircuitThresholds() = %v，期望 %v（按冻结顺序）", got, want)
+		}
+	})
+
+	t.Run("三阈值齐备", func(t *testing.T) {
+		raw := strings.Replace(boundsBaseJSON, "{",
+			`{"max_drawdown_limit": 0.12, "daily_loss_limit": 0.04, "consecutive_loss_limit": 3,`, 1)
+		bounds, err := ParseParameterBounds(json.RawMessage(raw))
+		if err != nil {
+			t.Fatalf("合法熔断阈值被拒: %v", err)
+		}
+		if bounds.MaxDrawdownLimit == nil || *bounds.MaxDrawdownLimit != 0.12 {
+			t.Fatalf("max_drawdown_limit 解码不符: %+v", bounds.MaxDrawdownLimit)
+		}
+		if bounds.DailyLossLimit == nil || *bounds.DailyLossLimit != 0.04 {
+			t.Fatalf("daily_loss_limit 解码不符: %+v", bounds.DailyLossLimit)
+		}
+		if bounds.ConsecutiveLossLimit == nil || *bounds.ConsecutiveLossLimit != 3 {
+			t.Fatalf("consecutive_loss_limit 解码不符: %+v", bounds.ConsecutiveLossLimit)
+		}
+		if missing := bounds.MissingCircuitThresholds(); missing != nil {
+			t.Fatalf("三阈值齐备时不该报缺失，得到 %v", missing)
+		}
+	})
+
+	t.Run("部分登记只报缺的那几个", func(t *testing.T) {
+		raw := strings.Replace(boundsBaseJSON, "{", `{"daily_loss_limit": 0.03,`, 1)
+		bounds, err := ParseParameterBounds(json.RawMessage(raw))
+		if err != nil {
+			t.Fatalf("部分登记必须可解析: %v", err)
+		}
+		want := []string{"max_drawdown_limit", "consecutive_loss_limit"}
+		if got := bounds.MissingCircuitThresholds(); !reflect.DeepEqual(got, want) {
+			t.Fatalf("MissingCircuitThresholds() = %v，期望 %v", got, want)
+		}
+	})
+
+	t.Run("null 等同未登记", func(t *testing.T) {
+		raw := strings.Replace(boundsBaseJSON, "{", `{"max_drawdown_limit": null,`, 1)
+		bounds, err := ParseParameterBounds(json.RawMessage(raw))
+		if err != nil {
+			t.Fatalf("null 应被当作未登记: %v", err)
+		}
+		if bounds.MaxDrawdownLimit != nil {
+			t.Fatalf("null 必须解成 nil（未登记），得到 %v", *bounds.MaxDrawdownLimit)
+		}
+	})
+
+	t.Run("非法取值一律拒", func(t *testing.T) {
+		cases := []struct {
+			name string
+			kv   string
+			want string
+		}{
+			{"回撤阈值写 0（不是「关闭」）", `"max_drawdown_limit":0,`, "max_drawdown_limit"},
+			{"回撤阈值超上界", `"max_drawdown_limit":1.2,`, "max_drawdown_limit"},
+			{"日亏阈值为负", `"daily_loss_limit":-0.05,`, "daily_loss_limit"},
+			{"日亏阈值超上界", `"daily_loss_limit":1.0001,`, "daily_loss_limit"},
+			{"连续亏损写 0", `"consecutive_loss_limit":0,`, "consecutive_loss_limit"},
+			{"连续亏损写小数", `"consecutive_loss_limit":2.5,`, "解码失败"},
+			{"近似拼写（少 limit）", `"max_drawdown":0.1,`, "解码失败"},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				raw := strings.Replace(boundsBaseJSON, "{", "{"+tc.kv, 1)
+				_, err := ParseParameterBounds(json.RawMessage(raw))
+				if err == nil || !strings.Contains(err.Error(), tc.want) {
+					t.Fatalf("期望错误含 %q，得到 %v", tc.want, err)
+				}
+				if err != nil && !errors.Is(err, ErrInvalidParams) {
+					t.Fatalf("错误必须可 errors.Is(ErrInvalidParams)，得到 %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("阈值进入快照 hash", func(t *testing.T) {
+		// 两条向量都是**回归向量**（本仓实现产出后钉死）：它们防的是「编码/字典悄悄变化」，
+		// 不是跨仓对拍的唯一真相——跨仓编码那条真相仍由 `TestGoldenVector_SnapshotHash`
+		// 的 `14ecab86…` 与 `TestParameterBounds` 的 `873523e7…` 守着（两者本次零改动）。
+		legacy := boundsRule()
+		withCircuit := boundsRule()
+		withCircuit.Params = json.RawMessage(strings.Replace(string(legacy.Params), "{",
+			`{"max_drawdown_limit": 0.12, "daily_loss_limit": 0.04, "consecutive_loss_limit": 3,`, 1))
+
+		baseHash, err := Snapshot{Rules: append(legacyRules(), legacy)}.Hash()
+		if err != nil {
+			t.Fatalf("不含阈值的快照报错: %v", err)
+		}
+		const wantBase = "63d60b0fa6c8c25ea69711c9a2473a2574bb2301e4e7042cbe8f5d1d9e637d8b"
+		if baseHash != wantBase {
+			t.Fatalf("不含熔断阈值的快照 hash = %s，期望 %s（旧边界编码不得改变）", baseHash, wantBase)
+		}
+		hash, err := Snapshot{Rules: append(legacyRules(), withCircuit)}.Hash()
+		if err != nil {
+			t.Fatalf("含熔断阈值的快照必须可哈希: %v", err)
+		}
+		const wantWithCircuit = "fe19d15df419bc2593b1c087b9dcb4ab27c54c04774803e0612ca9fa3a05d35f"
+		if hash != wantWithCircuit {
+			t.Fatalf("含熔断阈值的快照 hash = %s，期望 %s", hash, wantWithCircuit)
+		}
+		if hash == baseHash {
+			t.Fatal("熔断阈值没有进入 hash（同 hash 不同内容）")
+		}
+	})
+}
+
+// TestParameterBoundsFrozenParamKeys 是 params 词典的**冻结守卫**。
+//
+// 两件事一起钉：
+//   - 每个字段都必须有 json tag。没有 tag 的字段在 `encoding/json` 里按 Go 字段名匹配，
+//     snake_case 的线上键会被**静默丢弃**（`domain.WalkForwardParams` 正是这么坏的）——
+//     `DisallowUnknownFields` 也挡不住，因为它只拒「结构体里没有的键」。
+//   - 键集合的任何增删改都必须同时改这份清单：加可选字段是本仓的 MINOR 决策，
+//     不能因为「顺手补个字段」就悄悄改变跨仓解码面。
+func TestParameterBoundsFrozenParamKeys(t *testing.T) {
+	want := []string{
+		"bounds_version",
+		"consecutive_loss_limit",
+		"daily_loss_limit",
+		"daily_turnover_cap",
+		"industry_exposure_cap",
+		"max_drawdown_limit",
+		"max_leverage",
+		"max_position_weight",
+		"stop_loss_max",
+		"stop_loss_min",
+		"style_exposure_cap",
+	}
+	typ := reflect.TypeOf(ParameterBounds{})
+	got := make([]string, 0, typ.NumField())
+	for i := 0; i < typ.NumField(); i++ {
+		field := typ.Field(i)
+		tag := field.Tag.Get("json")
+		if tag == "" {
+			t.Fatalf("字段 %s 没有 json tag —— snake_case 键会被静默丢弃（切窗参数踩过的同一个坑）", field.Name)
+		}
+		got = append(got, strings.Split(tag, ",")[0])
+	}
+	sort.Strings(got)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("冻结词典变了：\n得到 %v\n期望 %v\n加字段是 MINOR 决策，请同时更新本清单、docs/API.md 与 CHANGELOG", got, want)
 	}
 }

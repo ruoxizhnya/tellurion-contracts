@@ -36,6 +36,51 @@ type ParameterBounds struct {
 	DailyTurnoverCap float64 `json:"daily_turnover_cap"`
 	// BoundsVersion 是边界版本号；改边界 = 新版本，不得原地改。
 	BoundsVersion string `json:"bounds_version"`
+
+	// 以下是**熔断阈值**（I-V36.P2 / ADR-046 D5）：承载在 `parameter_bounds` 内的
+	// 可选字段，**不新增第四族**（新增族会让旧读者在 `Hash` 的未知类型分支 fail-closed）。
+	//
+	// 三态语义（指针是必要的，缺省不能退化成 0）：
+	//   - 缺键 / `null` ⇒ 未登记（`nil`）：消费方必须套用**保守默认并告警**
+	//     （V-36.P2 的「阈值缺失→默认保守并告警」）。契约刻意**不**在这里写默认常数值——
+	//     默认多松多紧属消费侧策略；契约只负责让「未登记」可判定（`MissingCircuitThresholds`）。
+	//   - 显式给值 ⇒ 必须落在合法域内。`0` **不是**「关闭这道闸」的写法：比例阈值的
+	//     0 等于「一有亏损就熔断」，语义与「不启用」正好相反，故一律拒收；
+	//     真想停用某个维度就不要登记该键，让默认路径与告警说话。
+
+	// MaxDrawdownLimit 最大回撤熔断阈值，(0,1]；口径 = core `pkg/backtest/metrics`
+	// 的最大回撤（ADR-048 D1/D2：risk 不重算净值）。
+	MaxDrawdownLimit *float64 `json:"max_drawdown_limit,omitempty"`
+	// DailyLossLimit 单日亏损熔断阈值，(0,1]；口径 = 组合状态机按相邻两日权益算出的当日亏损。
+	DailyLossLimit *float64 `json:"daily_loss_limit,omitempty"`
+	// ConsecutiveLossLimit 连续亏损笔数阈值，>= 1。
+	ConsecutiveLossLimit *int `json:"consecutive_loss_limit,omitempty"`
+}
+
+// circuitThresholdKeys 是熔断阈值键的**冻结顺序**（`MissingCircuitThresholds` 的输出序）。
+// 顺序固定是为了让告警文本可对拍：同一份边界必须永远报同一串键名。
+var circuitThresholdKeys = []string{
+	"max_drawdown_limit",
+	"daily_loss_limit",
+	"consecutive_loss_limit",
+}
+
+// MissingCircuitThresholds 返回**未登记**的熔断阈值键名（按冻结顺序）；全部登记时返回 nil。
+//
+// 纯函数（ADR-0004）。消费方用它落实「阈值缺失→默认保守并告警」：既不能把 nil 当 0
+// 用（那会把熔断关掉），也不能静默补默认值不留痕（那样审计看不出这份边界缺过什么）。
+func (b ParameterBounds) MissingCircuitThresholds() []string {
+	var missing []string
+	if b.MaxDrawdownLimit == nil {
+		missing = append(missing, circuitThresholdKeys[0])
+	}
+	if b.DailyLossLimit == nil {
+		missing = append(missing, circuitThresholdKeys[1])
+	}
+	if b.ConsecutiveLossLimit == nil {
+		missing = append(missing, circuitThresholdKeys[2])
+	}
+	return missing
 }
 
 // Validate 校验边界自身是否自洽（E-V33-4 的 golden 判据之一）。
@@ -66,6 +111,25 @@ func (b ParameterBounds) Validate() error {
 	}
 	if math.IsNaN(b.DailyTurnoverCap) || math.IsInf(b.DailyTurnoverCap, 0) || b.DailyTurnoverCap <= 0 {
 		return fmt.Errorf("%w: parameter_bounds.daily_turnover_cap 必须为正有限值，得到 %v", ErrInvalidParams, b.DailyTurnoverCap)
+	}
+	for _, c := range []struct {
+		name string
+		v    *float64
+	}{
+		{"max_drawdown_limit", b.MaxDrawdownLimit},
+		{"daily_loss_limit", b.DailyLossLimit},
+	} {
+		if c.v == nil {
+			continue // 未登记 ⇒ 消费方按保守默认并告警，不在这里拍常数。
+		}
+		if math.IsNaN(*c.v) || math.IsInf(*c.v, 0) || *c.v <= 0 || *c.v > 1 {
+			return fmt.Errorf("%w: parameter_bounds.%s 必须是 (0,1] 内的有限值（未登记请省略该键，不要写 0），得到 %v",
+				ErrInvalidParams, c.name, *c.v)
+		}
+	}
+	if b.ConsecutiveLossLimit != nil && *b.ConsecutiveLossLimit < 1 {
+		return fmt.Errorf("%w: parameter_bounds.consecutive_loss_limit 必须 >= 1（未登记请省略该键），得到 %d",
+			ErrInvalidParams, *b.ConsecutiveLossLimit)
 	}
 	return nil
 }

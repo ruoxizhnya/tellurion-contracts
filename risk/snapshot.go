@@ -68,6 +68,8 @@ const (
 	// 它是**可选**族：选中 scope 内旧四类仍要求各恰好一条，本类至多一条；
 	// 缺它不影响 ValidateScope —— 但缺它时裁剪器必须拒绝执行
 	// （「裁剪规则缺失即拒绝执行」，V-33.P6）。
+	// 熔断阈值（`max_drawdown_limit` / `daily_loss_limit` / `consecutive_loss_limit`）
+	// 是**本族内的可选字段**，不另立族（I-V36.P2 / ADR-046 D5）。
 	RuleTypeParameterBounds RuleType = "parameter_bounds"
 	// RuleTypeGovernanceBlacklist 治理黑名单规则（V-31.P2 / ADR-046 D1）。
 	//
