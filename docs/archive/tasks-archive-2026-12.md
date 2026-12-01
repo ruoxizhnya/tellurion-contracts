@@ -7,6 +7,7 @@
 
 | ID | 标题 | 收口日期 | commit | 证据 |
 |---|---|---|---|---|
+| `CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH` | 滑点默认单一化（paper 与引擎同取 0.001，随 MINOR `v0.14.0`） | 2026-12-01 | `eea84ad` + 台账 commit | 本文件同节「施工记录」 |
 | `VR-29` | v0.13.0 契约缺口补丁（熔断阈值 / 名单 hash 下沉 / 切窗参数 tag） | 2026-12-01 | `9b9f687` / `ea01b65` / `ec5b37d` + 发版账 commit | 本文件同节「施工记录」 |
 
 ---
@@ -60,3 +61,51 @@
     真正的对拍腿是名单 hash 的 core 实测黄金向量与 `parameter_bounds` 旧编码向量。
 - **施工记录**：`9b9f687`（domain tag）→ `ea01b65`（熔断阈值）→ `ec5b37d`（名单 hash）→
   发版账 commit（登记面 + CHANGELOG + 兼容矩阵）→ annotated tag `v0.13.0`。
+
+---
+
+## ✅ CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH ｜ 滑点默认单一化（随 MINOR `v0.14.0` 发出）
+
+- **背景与依据**：core 的 `CORE-V2-V40-SLIPPAGE-DEFAULT-SPLIT`（P2）实测 —— contracts 的
+  `fees.DefaultSlippageRate` = `0.0001`（0.01%）且是 `DefaultAShareFees` 的默认（paper / 模拟盘），
+  而引擎默认（`tellurion:pkg/backtest.DefaultSlippageRate = fees.FixedSlippageRate`）= `0.001`（0.1%）：
+  **同名两义**，回测与 paper 的成本假设天然差 10 倍，报告里看不出差在哪。主任选定**方案 A：单一默认**
+  （方案 B 分域改名被否，理由见下）。
+- **落点**：`fees/ashare.go`（常量改为派生 + 注释订正）、`fees/ashare_test.go`（新判据 + 既有值钉子同步）、
+  `conformance/cases.json`（5 条期望值）、`docs/API.md`（§4 `fees/` 两行改写 + 新增 §5.9 口径表）、
+  `docs/api-surface.txt`（`check_surface_freeze -update` 重生成）、`CHANGELOG.md` v0.14.0、`README.md` 兼容矩阵。
+- **判据（2026-12-01 本机实测）**：
+  - `TestSlippageDefault_SingleTruth`（`go test ./fees -run TestSlippageDefault_SingleTruth` → PASS）：
+    一条用例同时断言 `DefaultSlippageRate == 0.001`（引擎默认**数值**；本仓不 import core，故写字面量）、
+    `== FixedSlippageRate`、`DefaultAShareFees().SlippageRate` 与 `ApplyDefaults` 同值；
+  - `go build ./... && go vet ./... && go test ./... -count=1` 全 0；全仓语句覆盖 **81.5%**（门 74%）、
+    `fees` 包 **100.0%**；
+  - 四条守卫：`check_api_surface` 583/583、`check_surface_freeze` 572 = 572、`check_contract_shape` 0、
+    `check_release_matrix` 0；
+  - **旧向量零改动**：`risk` 的 `14ecab86…` / `873523e7…`、`broker` 13 条 wire、`run` 的 run_spec、
+    `engine` 的 provenance / version_hash 向量断言一字未改（滑点默认不进任何 hash 口径）；
+  - `docs/api-surface.txt` diff = `1 / 1`：仅 `fees/DefaultSlippageRate` 一行（`0.0001` → `FixedSlippageRate`）。
+- **破坏验证**（临时 worktree `%TEMP%\tw-v40-slippage` @ `eea84ad`，用完即删，共享树只留终态）：
+  把 `DefaultSlippageRate` 改回字面量 `0.0001` ⇒ `TestSlippageDefault_SingleTruth` 两条断言复红
+  （`= 0.000100, want 0.001000` 与 `!= FixedSlippageRate`），`conformance` 的
+  `fee-defaults/defaults` / `apply-zero` / `apply-partial` 三例同红；
+  `git checkout -- fees/ashare.go` 还原后 blob hash `fe4c0b3f…` 与 `HEAD:fees/ashare.go` **逐字节一致**，两条复绿。
+- **裁决与风险（如实留痕）**：
+  - **方案 B（`PaperSlippageRate` / `BacktestSlippageRate`）被否**：它把「两边不一样」变成合法常态；
+    要不同值的调用方**显式配置**，本仓不提供第二个默认，也不加第三个。
+  - **`DefaultSlippageRate` 写成派生而非字面量**（`= FixedSlippageRate`）：两者无法各自漂移；代价是
+    `api-surface.txt` 那一行记表达式而非数值 —— 与既有 `engine/DefaultMinCommission = fees.DefaultMinCommission`
+    同形，数值由 `FixedSlippageRate` 那行与 `TestSlippageDefault_SingleTruth` 共同钉住。
+  - **行为变更（可见）**：paper / 模拟盘的成本估算滑点 0.01% → 0.1%（10 倍，成本更保守）；
+    回测引擎默认不变（本来就是 0.1%）。显式配过 `SlippageRate` 的调用方不受影响。
+  - **语料改动 ≠ 动黄金向量**：`fee-defaults/*`（contracts 侧三例）与 `fee-defaults-yaml/*`
+    （agent 侧两例）是**默认值探针**，常量改了什么就记什么；hash 黄金向量另账、零改动。
+- **下游（发版后必须做）**：
+  - `tellurion`（core）：升 pin `v0.14.0`。`pkg/backtest/constants.go` 的
+    `DefaultSlippageRate = fees.FixedSlippageRate` **不用改**；要改的是
+    `pkg/backtest/constants_drift_test.go:41` 的 `assert.NotEqual(fees.DefaultSlippageRate, DefaultSlippageRate)`
+    —— 升 pin 后它会红，语义反转成「单一口径」断言；`docs/SPEC.md`「滑点口径」表补「全系统单一默认」。
+  - `tellurion-agent`：升 pin；`pkg/ai/yaml/generator.go:194` 的注释
+    （「must use DefaultSlippageRate (0.0001)」）与 `pkg/ai/yaml/generator_test.go:76` 的
+    `slippage_rate: 0.00010` 断言改 `0.001`；`internal/conformance` 读同一份语料自动跟随。
+- **施工记录**：`eea84ad`（代码 + 语料 + 登记面 + 发版账）→ 本条台账 commit → annotated tag `v0.14.0`。
