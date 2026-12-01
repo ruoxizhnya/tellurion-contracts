@@ -1,7 +1,7 @@
 ---
 status: active
 last-verified: 2026-12-01
-verified-by: CONTRACTS-REQ-01（2026-12-01：wire json tag 纪律 + 守卫 `TestWireStructsHaveJSONTags`——根清单 + 传递闭包 + 全仓 AST 审计 + 白名单反向核对；20 个缺 tag 结构体分级落地：`domain.ContractVersion` / `dataprotocol.UnifiedDataPoint` 补 tag，18 个内部类型进白名单；§4 两行改写 + 新增 §5.10；导出面 583 不变、`api-surface.txt` 零改动；三条反判据改坏即红）；此前：CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH（2026-12-01：`fees.DefaultSlippageRate` 0.0001 → 0.001 并改为派生自 `FixedSlippageRate`（全系统单一滑点默认）；§4 `fees/` 两行改写 + 新增 §5.9 口径表；导出面 583 不变，`api-surface.txt` 仅该行值变更；`go build/vet/test ./... -count=1` 与四道护栏全绿）；CT-06-ALIAS-EXIT（2026-11-11：删除 `domain/` 根包 6 个 market 类型别名 —— `OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental`，改用 `domain/market.*`；§4 登记区相应删 6 行、`api-surface.txt` 重生成；本仓 `go build/vet/test ./...` 与四道护栏全绿）；代码-文档对齐审计（2026-11-11：补 CT-06-B 执行结论；§6 因子族「待回收」改为已裁决；导出面 387 / 冻结基线 380 经 `check_api_surface` + `check_surface_freeze` 复核）；CT-06-A（2026-11-09：`domain.BuiltinHypothesisFor` 迁回唯一使用方 `tellurion-agent` 并删本仓导出；`domain/` 根包 107 → 106 符号 / 97 → 96 根名，迁回待办剩 60 个 core 根名；`api-surface.txt` 重生成）；CT-06 契约腿（2026-11-07：`domain/` 根名重跑取证 —— 119 根名逐一在 11 个同级仓 grep；删除 22 个 0 使用方根名 / 69 个符号（公司行为族 68 + `MarketDataProvider` 别名 1），61 个单使用方根名登记「迁回（待跨仓单）」，`CaliberRank`/`CaliberRaw` 作为封闭词表成员保留；导出面 487 → 418，冻结基线同步；§6.1 为逐名 grep 出处）；CT-03 契约腿（2026-11-07：新建 `risk/` 包 —— `Snapshot`/`SnapshotRule`/`Scope`/`RuleType` + 冻结词表 + `Snapshot.Hash()`/`Verify()`/`Clone()` + 4 个跨仓哨兵 + `DomainSnapshotHash`/`MaxParamsBytes`；编码逐字节搬运 risk 的 `SnapshotHash`，禁止换 `NewCanonical`；`Bundle`/`ParseBundle`/`ForScope` 与服务私有 7 哨兵不迁；导出面 465 → 487，冻结基线同步；固定向量与跨仓对拍腿在 `risk/snapshot_test.go`）；QT-40 X1a 契约腿（2026-10-24：新增 `dataprotocol/` 包 —— `UnifiedDataPoint` 七字段（含 `VisibleAt`）+ `ToJSON`/`DeduplicateKey` + 15 个 `DataType*` 常量；无构造器、不读时钟、不含 `Aggregator`；导出面 447 → 465，冻结基线 +18 行；§8 #4 按 (a) 先迁落定）；QT-22 契约腿（2026-10-24：`engine/provenance.go` 增 `StrategyVersionInput` 六字段 + `Hash()`/`MustHash()`，`engine/canonical.go` 增 `DomainStrategyVersionHash` = `tellurion.strategy_version_hash.v1`；集合 = `strategy_id + carrier + abi_version + scope + entry + source`，**不含** `capability`、**不含** `params_defaults`（后者若进必须升 v2）；导出面 443 → 447，冻结基线同步 +4 行）；QT-20 契约腿（2026-10-24：`BacktestRequest` 增可选 `StrategyRef`（wire 形态 = `ParseStrategyRef`/`String()` 的 `id`/`id@hash`）与 `StrategyParams`（浅层对象，嵌套键在 `ValidateRunSpec` 拒绝）；`domain.BacktestParams` 增生效参数 `Params`（对齐 core `RunMeta.Params`）；未知键清单不复制进本仓，归 core manifest（J2）；导出符号数不变 439，冻结基线 +2 行字段形状）；QT-41b ④ 错误族契约腿（2026-10-24：`ErrCompileFailed`/`ErrCompileUnavailable`/`ErrSourceTooLarge`/`ErrArtifactTooLarge` 四哨兵迁入 `engine/execution_errors.go`，名字语义不改，资产服务私有哨兵不迁；导出面 439 → 443）；QT-10 ③-① 契约腿（2026-10-23：三类执行错误哨兵 `ErrDataGap`/`ErrStrategyFault`/`ErrContractBreach` 落 `engine/execution_errors.go` + `CodeDataGapSkipped` 落 `engine/validity.go`）；QT-05 ③-① 本仓侧落码完成（`fees` 13 + `domain/market` 46 + `domain` 176 + `engine` 194 = 429 个符号当时已登记）；§8 待裁 #1（errors//abi/，ADR-0003）、#2（`*Config` 族，ADR-0002）、#3（fees 整包）均已裁决；#4（dataprotocol 时机）已登记为 X1a 待办（2026-10-22 推送回写：6 个 commit 已进 `origin/main`，该批 HEAD = `fbe9a2d`）
+verified-by: CONTRACTS-REQ-02（2026-12-01：可缺失数值/时间字段守卫 `TestWireScalarFieldsDeclared`——登记式三选一，清单外默认红；`dataprotocol.UnifiedDataPoint.VisibleAt` 改 `*time.Time`（未填写 = null，不再用 0001-01-01 冒充）；§4 一行改写 + 新增 §5.11（含 AD-1…AD-11 待裁决清单）；`api-surface.txt` 1 行形状变更，hash 向量零改动）；此前：CONTRACTS-REQ-01（2026-12-01：wire json tag 纪律 + 守卫 `TestWireStructsHaveJSONTags`——根清单 + 传递闭包 + 全仓 AST 审计 + 白名单反向核对；20 个缺 tag 结构体分级落地：`domain.ContractVersion` / `dataprotocol.UnifiedDataPoint` 补 tag，18 个内部类型进白名单；§4 两行改写 + 新增 §5.10；导出面 583 不变、`api-surface.txt` 零改动；三条反判据改坏即红）；此前：CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH（2026-12-01：`fees.DefaultSlippageRate` 0.0001 → 0.001 并改为派生自 `FixedSlippageRate`（全系统单一滑点默认）；§4 `fees/` 两行改写 + 新增 §5.9 口径表；导出面 583 不变，`api-surface.txt` 仅该行值变更；`go build/vet/test ./... -count=1` 与四道护栏全绿）；CT-06-ALIAS-EXIT（2026-11-11：删除 `domain/` 根包 6 个 market 类型别名 —— `OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental`，改用 `domain/market.*`；§4 登记区相应删 6 行、`api-surface.txt` 重生成；本仓 `go build/vet/test ./...` 与四道护栏全绿）；代码-文档对齐审计（2026-11-11：补 CT-06-B 执行结论；§6 因子族「待回收」改为已裁决；导出面 387 / 冻结基线 380 经 `check_api_surface` + `check_surface_freeze` 复核）；CT-06-A（2026-11-09：`domain.BuiltinHypothesisFor` 迁回唯一使用方 `tellurion-agent` 并删本仓导出；`domain/` 根包 107 → 106 符号 / 97 → 96 根名，迁回待办剩 60 个 core 根名；`api-surface.txt` 重生成）；CT-06 契约腿（2026-11-07：`domain/` 根名重跑取证 —— 119 根名逐一在 11 个同级仓 grep；删除 22 个 0 使用方根名 / 69 个符号（公司行为族 68 + `MarketDataProvider` 别名 1），61 个单使用方根名登记「迁回（待跨仓单）」，`CaliberRank`/`CaliberRaw` 作为封闭词表成员保留；导出面 487 → 418，冻结基线同步；§6.1 为逐名 grep 出处）；CT-03 契约腿（2026-11-07：新建 `risk/` 包 —— `Snapshot`/`SnapshotRule`/`Scope`/`RuleType` + 冻结词表 + `Snapshot.Hash()`/`Verify()`/`Clone()` + 4 个跨仓哨兵 + `DomainSnapshotHash`/`MaxParamsBytes`；编码逐字节搬运 risk 的 `SnapshotHash`，禁止换 `NewCanonical`；`Bundle`/`ParseBundle`/`ForScope` 与服务私有 7 哨兵不迁；导出面 465 → 487，冻结基线同步；固定向量与跨仓对拍腿在 `risk/snapshot_test.go`）；QT-40 X1a 契约腿（2026-10-24：新增 `dataprotocol/` 包 —— `UnifiedDataPoint` 七字段（含 `VisibleAt`）+ `ToJSON`/`DeduplicateKey` + 15 个 `DataType*` 常量；无构造器、不读时钟、不含 `Aggregator`；导出面 447 → 465，冻结基线 +18 行；§8 #4 按 (a) 先迁落定）；QT-22 契约腿（2026-10-24：`engine/provenance.go` 增 `StrategyVersionInput` 六字段 + `Hash()`/`MustHash()`，`engine/canonical.go` 增 `DomainStrategyVersionHash` = `tellurion.strategy_version_hash.v1`；集合 = `strategy_id + carrier + abi_version + scope + entry + source`，**不含** `capability`、**不含** `params_defaults`（后者若进必须升 v2）；导出面 443 → 447，冻结基线同步 +4 行）；QT-20 契约腿（2026-10-24：`BacktestRequest` 增可选 `StrategyRef`（wire 形态 = `ParseStrategyRef`/`String()` 的 `id`/`id@hash`）与 `StrategyParams`（浅层对象，嵌套键在 `ValidateRunSpec` 拒绝）；`domain.BacktestParams` 增生效参数 `Params`（对齐 core `RunMeta.Params`）；未知键清单不复制进本仓，归 core manifest（J2）；导出符号数不变 439，冻结基线 +2 行字段形状）；QT-41b ④ 错误族契约腿（2026-10-24：`ErrCompileFailed`/`ErrCompileUnavailable`/`ErrSourceTooLarge`/`ErrArtifactTooLarge` 四哨兵迁入 `engine/execution_errors.go`，名字语义不改，资产服务私有哨兵不迁；导出面 439 → 443）；QT-10 ③-① 契约腿（2026-10-23：三类执行错误哨兵 `ErrDataGap`/`ErrStrategyFault`/`ErrContractBreach` 落 `engine/execution_errors.go` + `CodeDataGapSkipped` 落 `engine/validity.go`）；QT-05 ③-① 本仓侧落码完成（`fees` 13 + `domain/market` 46 + `domain` 176 + `engine` 194 = 429 个符号当时已登记）；§8 待裁 #1（errors//abi/，ADR-0003）、#2（`*Config` 族，ADR-0002）、#3（fees 整包）均已裁决；#4（dataprotocol 时机）已登记为 X1a 待办（2026-10-22 推送回写：6 个 commit 已进 `origin/main`，该批 HEAD = `fbe9a2d`）
 ---
 
 # API — 导出面规格（本仓有哪些符号、各自稳不稳定、错了怎么判）
@@ -122,7 +122,7 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 
 | 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
 |---|---|---|---|
-| `UnifiedDataPoint` | type | stable | 七字段：`Symbol` / `TradeTime` / `Source` / `DataType` / `Data` / `IngestTime` / `VisibleAt`。字段顺序与 data 镜像一致（位置化字面量按此书写）；`VisibleAt` 零值 = 闸门未填，**不得**当成 `TradeTime` 的替代。**七个字段均带显式 snake_case json tag**（`v0.15.0` 补，CONTRACTS-REQ-01）：此前直序列化的键是 Go 名（`Symbol`/`TradeTime`…），snake_case 对端会静默丢弃；写入路径仍走 `ToJSON`（只序列化 `Data`），tag 不改变该投影 |
+| `UnifiedDataPoint` | type | stable | 七字段：`Symbol` / `TradeTime` / `Source` / `DataType` / `Data` / `IngestTime` / `VisibleAt`。字段顺序与 data 镜像一致（位置化字面量按此书写）；`VisibleAt` **可缺失**：类型 `*time.Time`，`nil` = 闸门尚未填写（wire 上是 `null`，`v0.16.0` 前是零值 `0001-01-01`），**不得**当成 `TradeTime` 的替代。**七个字段均带显式 snake_case json tag**（`v0.15.0` 补，CONTRACTS-REQ-01）：此前直序列化的键是 Go 名，snake_case 对端会静默丢弃；写入路径仍走 `ToJSON`（只序列化 `Data`），tag 与该缺口都不改变该投影 |
 | `UnifiedDataPoint.ToJSON` | method | stable | `json.Marshal(Data)`；`nil` Data → `null`；不可序列化的值原样返错（不吞、不替换成空对象） |
 | `UnifiedDataPoint.DeduplicateKey` | method | stable | `Symbol\|DataType\|TradeTime`（UTC，RFC3339Nano）。**Source 刻意不在键里**（fallback 链可能多源同一数据，留哪条由调用方裁决）；时区先归 UTC，同一时刻不同时区同键 |
 | `DataTypeOHLCDaily` | const | stable | `"ohlcv_daily"`：日线 OHLCV |
@@ -993,6 +993,39 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | 反判据 ③（tag 等于 Go 名） | 把 `json:"train_days"` 改成 `json:"TrainDays"` ⇒ 红（「加了 tag 但等于没加」不算 tag） | 同上 |
 | 本次落地面 | 20 个缺 tag 结构体分级：**2 个真进 wire 已补 tag**（`domain.ContractVersion`、`dataprotocol.UnifiedDataPoint`）；**18 个内部类型进白名单并写明理由**（canonical hash 输入 / mapstructure 配置 / wasm abi 进程内形状 / 自定义编码投影） | `conformance/wire_tags_test.go` 的 `nonWireStructs` |
 | 不改 wire 现值 | 已发布字段名一个未改；补 tag 的两类型此前无 JSON 消费方（全仓无直接 `json.Marshal` 调用点），所以是「把潜在坑填上」，不是改已发报文 | `v0.15.0` CHANGELOG「潜在破坏」段 |
+
+### 5.11 「可缺失」的数值/时间字段必须能表达缺失（CONTRACTS-REQ-02——✅ 2026-12-01，`v0.16.0`）
+
+> **一条纪律**：wire 里的数值 / 时间字段，**语义上可缺失就必须用三态表达**（`*T` 或 `market.Optional[T]`），
+> 不得用值类型的 0 / 零时刻冒充；确实必填的，必须在登记表里写明「为什么 0 是合法值」。
+> 事故原型是 `ArrivalPrice`：未捕获时写 0，下游拿 0 参与成本计算，报告里看不出来 —— 换个字段名就会重犯。
+
+| 判据 | 口径 | 证据 |
+|---|---|---|
+| 守卫入口 | `go test ./conformance -run TestWireScalarFieldsDeclared`（随 CI `go test ./...`） | `conformance/wire_presence_test.go` |
+| 覆盖范围 | wire 根类型闭包内**全部** `int*` / `uint*` / `float*` / `time.Time` 字段（指针与 `market.Optional[T]` 视为已可缺失，递归进值类型） | 同上，`walk` + `isScalarOrTime` |
+| 三选一 | 每个字段只能落在：① 可选表达；② `requiredScalarFields`（按结构体登记，组内写「0 是合法值」的理由）；③ `pendingScalarFields`（**待主任裁决**，带 AD 编号）。**三处都没有 = 红**（新增可缺失语义不能默认失检） | 同上 |
+| 过期登记 | 字段改成指针后登记仍留着、字段删/改名、结构体已移出 wire 闭包 —— 同样红（防止登记表变成历史垃圾） | 同上反向核对 |
+| 不自动推断 | 守卫**不做**「看起来像不像可缺失」的启发式：那会把 `TotalTrades=0` 这类合法零值全部误报。可缺失与否是业务判断，由登记表承载 | 同上文件头注释 |
+| 本次分级 | wire 闭包内 **123** 个必填数值/时间字段（37 组，已登记理由）、**18** 个待裁决（AD-1…AD-11，见下）、其余既有字段本来就用的指针（`Fundamental.PE`、`IndexDaily.Open` 等设计如此）。本轮只改 1 个字段：`UnifiedDataPoint.VisibleAt` | `requiredScalarFields` / `pendingScalarFields` |
+| wire 影响（如实） | `visible_at` 未填写时由 `0001-01-01T00:00:00Z` 改为 `null`（已在 dataprotocol 单测钉住）。**写入路径走 `ToJSON`（只序列化 `Data`），不受影响**；canonical hash / 黄金向量零改动（全仓无非测试调用点直接 Marshal 该结构体） | `dataprotocol/dataprotocol_test.go` 的 `TestVisibleAt_MissingIsNotZeroTime`；`v0.16.0` CHANGELOG |
+| 未定义指标 | 回测指标「未定义」**不**用 `*float64` 逐字段表达，沿用 `undefined_metrics`（`UndefinedMetric`）登记 —— 那是已裁决的等价三态 | §6 `domain.UndefinedMetric`；`domain/walkforward_json.go` |
+
+**待裁决清单（本单不替业务决定；裁决后二选一：改三态 或 迁入必填登记）**
+
+| AD | 字段 | 现状与疑问 |
+|---|---|---|
+| AD-1 | `broker.OrderRequest.LimitPrice` | 市价单没有限价：缺键与 `0` 都落 0，消费方按 `order_type` 判读 |
+| AD-2 | `broker.OrderState.AvgFillPrice` | 未成交时无均价：`0` 与非零成交价可分，但「均价 0」与「未成交」结构同形 |
+| AD-3 | `engine.BacktestRequest.InitialCapital` | `0` 本金非法，core 现视为「取默认 1e6」；指针还是必填校验 |
+| AD-4 | `engine.BacktestRequest.RiskFreeRate` | core 现把 `0` 当「取默认 3%」，但 `0%` 是合法配置 |
+| AD-5 | `domain.WalkForwardParams.*` / `run.ParentWindows.*` | 文档写「0 = 未提供、按默认口径」，窗口 0 非法；改 `*int` 会动 core/agent 报文字节 |
+| AD-6 | `market.Dividend.PayDate` | 方案未实施时可能没有派息日；零日期可分，但「未公布」与「同日」不可分 |
+| AD-7 | `market.Stock.MarketCap` | 次新股/停牌期可能拿不到市值；`0` 与「未采集」同形 |
+| AD-8 | `domain.BacktestResult.MaxDrawdownDate` | 无回撤时取零时刻；零日期不是合法交易日，但是否改指针取决于导出侧口径 |
+| AD-9 | `domain.MarketRegime.Sentiment` | `0` 是「中性」的合法取值，也可能表示「未计算」 |
+| AD-10 | `risk.ParameterBounds.DailyTurnoverCap` | `0` 可能表示「不限制」也可能表示「未配置」 |
+| AD-11 | `market.IndexConstituent.OutDate` | 仍在指数内时没有调出日；零时刻被当作「未调出」哨兵 |
 
 ---
 

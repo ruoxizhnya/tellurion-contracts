@@ -73,8 +73,11 @@ type UnifiedDataPoint struct {
 	IngestTime time.Time `json:"ingest_time"`
 
 	// VisibleAt 是按声明的可见锚点导出的 PIT 可见时刻，由写侧闸门填写。
-	// 零值 = 尚未填写，**不得**把它当成 TradeTime 的替代。
-	VisibleAt time.Time `json:"visible_at"`
+	// **可缺失**：nil = 闸门尚未填写（未覆盖），**不得**把它当成 TradeTime 的替代，
+	// 也不得读成「可见于零时刻」。指针三态让「未填写」与「填了零时刻」可分 ——
+	// 早先的值类型把未填写写成 0001-01-01，下游拿它做比较就是静默错误
+	// （CONTRACTS-REQ-02）。
+	VisibleAt *time.Time `json:"visible_at"`
 }
 
 // ToJSON 序列化 Data（JSONB 列 / 审计留痕）。

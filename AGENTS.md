@@ -20,6 +20,7 @@ go run ./tools/check_contract_shape   # 无 *Config/*Options/*Impl 形状名、�
 go run ./tools/check_surface_freeze   # 导出面形状 ↔ docs/api-surface.txt 逐行一致（CI 同款，QT-09 冻结）
 go test ./conformance                 # 跨仓契约语料的自检腿（QT-09 ③；core/agent 侧读同一份 cases.json）
 go test ./conformance -run TestWireStructsHaveJSONTags   # wire json tag 守卫（CONTRACTS-REQ-01；根清单 + 传递闭包 + 全仓审计）
+go test ./conformance -run TestWireScalarFieldsDeclared   # 可缺失数值/时间字段守卫（CONTRACTS-REQ-02；登记式，清单外默认红）
 ```
 
 - 前三条是 R1/R2 的判据：**单独 checkout 就能绿**；其余各条是本仓的随仓护栏（CI 同款步骤）。

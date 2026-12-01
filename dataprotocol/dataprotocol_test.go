@@ -1,6 +1,7 @@
 package dataprotocol
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -104,11 +105,37 @@ func TestToJSON_PropagatesUnsupportedValue(t *testing.T) {
 func TestVisibleAt_RoundTrips(t *testing.T) {
 	trade := time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC)
 	visible := time.Date(2026, 4, 28, 0, 0, 0, 0, time.UTC)
-	p := UnifiedDataPoint{Symbol: "600519.SH", TradeTime: trade, DataType: DataTypeFundamental, VisibleAt: visible}
-	if p.VisibleAt != visible {
-		t.Fatalf("VisibleAt = %v, want %v", p.VisibleAt, visible)
+	p := UnifiedDataPoint{Symbol: "600519.SH", TradeTime: trade, DataType: DataTypeFundamental, VisibleAt: &visible}
+	if p.VisibleAt == nil {
+		t.Fatal("VisibleAt 不得被吞成 nil（提供了值就必须存在）")
+	}
+	if *p.VisibleAt != visible {
+		t.Fatalf("VisibleAt = %v, want %v", *p.VisibleAt, visible)
 	}
 	if p.VisibleAt.Equal(p.TradeTime) {
 		t.Fatalf("VisibleAt must not collapse into TradeTime")
+	}
+}
+
+// TestVisibleAt_MissingIsNotZeroTime 钉住 CONTRACTS-REQ-02：未填写必须是 nil，
+// 不能再用 time.Time 零值冒充（0001-01-01 会被下游当成真时刻参与比较）。
+func TestVisibleAt_MissingIsNotZeroTime(t *testing.T) {
+	p := UnifiedDataPoint{Symbol: "600519.SH", DataType: DataTypeFundamental}
+	if p.VisibleAt != nil {
+		t.Fatalf("未填写应是 nil，实际 %v", *p.VisibleAt)
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if !strings.Contains(string(raw), `"visible_at":null`) {
+		t.Fatalf("未填写必须在 wire 上是 null（而不是 0001-01-01）：%s", raw)
+	}
+	var back UnifiedDataPoint
+	if err := json.Unmarshal(raw, &back); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+	if back.VisibleAt != nil {
+		t.Fatalf("null 必须解回 nil，实际 %v", *back.VisibleAt)
 	}
 }

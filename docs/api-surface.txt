@@ -44,7 +44,7 @@ dataprotocol/DataTypeRealtime = "realtime_quote"
 dataprotocol/DataTypeSectors = "sectors"
 dataprotocol/DataTypeStockSector = "stock_sector"
 dataprotocol/DataTypeTopList = "top_list"
-dataprotocol/UnifiedDataPoint struct{Symbol string; TradeTime time.Time; Source string; DataType string; Data map[string]interface{}; IngestTime time.Time; VisibleAt time.Time}
+dataprotocol/UnifiedDataPoint struct{Symbol string; TradeTime time.Time; Source string; DataType string; Data map[string]interface{}; IngestTime time.Time; VisibleAt *time.Time}
 dataprotocol/UnifiedDataPoint.DeduplicateKey() string
 dataprotocol/UnifiedDataPoint.ToJSON() ([]byte, error)
 domain/(*ContractRegistry).CheckUpgrade(string, ContractVersion) Compatibility

@@ -7,7 +7,61 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.15.0` 已把 wire json tag 纪律与守卫一次发出。
+无未发版改动：`v0.16.0` 已把「可缺失字段不得用值类型」纪律与守卫一次发出。
+
+## [v0.16.0] - 2026-12-01
+
+MINOR 发版：**「可缺失」的数值/时间字段必须能表达缺失**（`CONTRACTS-REQ-02`；同族缺陷是 `ArrivalPrice`
+未捕获写 0）。导出面 **583 不变**；`api-surface.txt` **1 行形状变更**（`UnifiedDataPoint.VisibleAt`
+`time.Time` → `*time.Time`），按 frozen 面流程登记。
+
+- `dataprotocol`：**破坏性（类型）**：`UnifiedDataPoint.VisibleAt` `time.Time` → `*time.Time`。
+  `nil` = 写侧闸门**尚未填写**（wire 上是 `null`），不再用 `0001-01-01T00:00:00Z` 冒充「可见于零时刻」。
+  该类型注释早已写明「零值 = 尚未填写」，值类型让这句话在结构上不成立。**字段名未改**；
+  写入路径走 `ToJSON`（只序列化 `Data`），投影不变。
+- `conformance`（新守卫，零导出符号）：`TestWireScalarFieldsDeclared` —— wire 根类型闭包内**全部**
+  数值/时间字段三选一：① 可选表达（`*T` / `market.Optional[T]`）；② `requiredScalarFields`
+  （按结构体登记必填 + 写明「0 是合法值」的理由，共 **37 组 / 123 个字段**）；
+  ③ `pendingScalarFields`（**待裁决**，带 AD 编号，共 **18** 个字段）。**三处都没有 = 红**；
+  登记过期（已改指针 / 字段已删 / 类型已移出 wire 闭包）同样红。
+- **不自动推断**：守卫不猜「像不像可缺失」，否则 `TotalTrades=0` 这类合法零值会被全部误报 ——
+  可缺失与否是业务判断，由登记表承载。
+- **分级（先扫后改）**：wire 闭包内 123 个字段确认为必填（撮合价量费、账户余额、指标计数、
+  PIT 锚点时刻等，0/零值本身合法）；其余既有字段本来就用的指针（`Fundamental.PE`、
+  `IndexDaily.Open`、`ParameterBounds.MaxDrawdownLimit`、`ClaimView.LeaseUntil` 等设计如此）；
+  **18 个拿不准的列入待裁决清单 AD-1…AD-11，本单不替业务决定语义**（见 `docs/API.md` §5.11）：
+  `LimitPrice` / `AvgFillPrice` / `InitialCapital` / `RiskFreeRate` / `WalkForwardParams.*` /
+  `ParentWindows.*` / `Dividend.PayDate` / `Stock.MarketCap` / `MaxDrawdownDate` /
+  `MarketRegime.Sentiment` / `ParameterBounds.DailyTurnoverCap` / `IndexConstituent.OutDate`。
+- **wire 字节影响（如实登记）**：仅 `UnifiedDataPoint` 的「未填写」编码由 `"visible_at":"0001-01-01T00:00:00Z"`
+  变为 `"visible_at":null`。2026-12-01 全仓 grep 实测**无非测试调用点直接 Marshal 该结构体**
+  （data 仓只引用其 `DataType*` 常量，另有本地镜像），故无已发报文变化 —— 记为「潜在破坏」。
+- **黄金向量零改动**：`ToJSON`、`DeduplicateKey`、`VisibleAt` 语义相关的 connector 语料
+  （`cases.json` 的 `daily_visible_at` / `intraday_visible_at` 等）一个字未改且全绿；
+  `risk` 的 `14ecab86…` / `873523e7…`、broker 13 条 wire、run_spec 向量未动。
+
+### 判据与破坏验证（2026-12-01 本机实测）
+
+- `go test ./conformance -run TestWireScalarFieldsDeclared -v` → PASS；
+  `go test ./dataprotocol -run TestVisibleAt -v` → PASS（含新增 `TestVisibleAt_MissingIsNotZeroTime`：
+  `null` 往返、不再出现 0001-01-01）；
+  `go build ./... && go vet ./... && go test ./... -count=1` 全 0；四条守卫
+  `check_api_surface` 583/583、`check_surface_freeze` 572 = 572（`-update` 后）、`check_contract_shape` 0、
+  `check_release_matrix` 0。
+- 破坏验证（目录副本，改坏 / 复跑 / 还原）：
+  1. 给 `broker.Cash` 加 `Extra int` ⇒ 红：「新建/未登记的 wire 数值字段」；
+  2. 把 `broker.Cash.Total` 改成 `*float64` 但保留登记 ⇒ 红：「登记已改成可选表达，条目过期」；
+  3. 把 `requiredScalarFields` 里某个字段名改成不存在的名字 ⇒ 红：「不是 wire 闭包里的数值字段」；
+  4. 删除 `pendingScalarFields` 的一条 ⇒ 红：「新建/未登记的 wire 数值字段」（待裁决字段不能悄悄消失）。
+  四处还原后复绿。
+
+### 下游
+
+- **`tellurion-data`**：不引用本仓 `UnifiedDataPoint`（只用 `DataType*` 常量 + 本地镜像），**无需改动**。
+- **`tellurion` / `tellurion-agent`**：若有用到 `dataprotocol.UnifiedDataPoint.VisibleAt` 的构造点，
+  升 pin 后要改成 `&t` / 显式 `nil`（当前实测无此调用点）。
+- **待裁决 AD-1…AD-11** 需主任逐条裁决后才能改动：AD-5（walk-forward 窗口）与 AD-4（风险利率）
+  会同时影响 core 的「0 = 取默认」分支与 agent 的请求构造，改动必须三仓同批。
 
 ## [v0.15.0] - 2026-12-01
 
