@@ -45,9 +45,13 @@ func (k ContractKind) Valid() bool {
 func (k ContractKind) String() string { return string(k) }
 
 // ContractVersion 是「主.次」版本号。零值 = 未声明。
+//
+// json tag 是 wire 承诺（CONTRACTS-REQ-01）：本类型嵌在 ContractDescriptor 里，
+// 序列化成 {"major":1,"minor":2}。此前无 tag，JSON 键是 Go 名 `Major`/`Minor`，
+// snake_case（或小写）对端会静默丢弃 —— 与 WalkForwardParams 同一个失效方式。
 type ContractVersion struct {
-	Major int
-	Minor int
+	Major int `json:"major"`
+	Minor int `json:"minor"`
 }
 
 // ParseContractVersion 解析 "1" / "1.2" 形态；缺失、负数、多余段一律报错。

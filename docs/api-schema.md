@@ -200,6 +200,19 @@ tellurion.risk_blacklist_list.v1\n
   `test_window_lock` 报文在新版本下四个参数会解成 0 ⇒ `Verify` 的 `digest` 比对**报错拒跑**，
   不会静默按默认值跑。需要保留旧锁档的部署，应在升级前重新签发锁。
 
+### 3.4 wire 结构体的 json tag 纪律（`v0.15.0` 定死，CONTRACTS-REQ-01）
+
+- **规则**：进 wire（请求 / 响应 / 事件 / 嵌套子结构 / 数组元素）的结构体，每个导出字段必须有**显式**
+  json tag，且键名不得等于 Go 字段名；不参与 wire 的导出字段写 `json:"-"`。
+- **为什么**：缺 tag 时 `encoding/json` 写出 Go 名；对端按 snake_case 解码会把未知键**静默丢弃**，
+  字段落零后按默认值跑 —— 无报错、无日志（`domain.WalkForwardParams` 的实际事故）。
+- **守卫**：`go test ./conformance -run TestWireStructsHaveJSONTags`（随 CI `go test ./...`）。
+  覆盖登记根类型 + 传递闭包（指针 / 切片 / 数组 / 映射元素 / 匿名嵌入），失败信息给完整字段路径；
+  全仓 AST 审计保证「新增结构体不默认免检」：有导出字段缺 tag 的类型必须进闭包或
+  `nonWireStructs` 白名单（逐条写理由），白名单过期同样红。
+- **反判据**：加无 tag 字段 / 嵌入全无 tag 结构体 / 把 tag 改成 `json:"TrainDays"`，任一必须红。
+- **不改已发布键名**：需要改字段名或键名时另发版本并同步所有消费方（本规则只管「有没有 tag」）。
+
 ## 4. 版本与兼容
 
 - **0.x 阶段**（现在 → 1.0）：允许 breaking，但必须 **bump MINOR + 写 CHANGELOG 条目**。

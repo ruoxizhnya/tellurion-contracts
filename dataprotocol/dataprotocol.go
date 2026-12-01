@@ -44,32 +44,37 @@ const (
 //
 // 字段顺序与 `tellurion-data:internal/ingest/point.go` 的镜像一致
 // （VisibleAt 在末位）：使用位置化字面量的调用点按这个顺序书写。
+//
+// json tag（CONTRACTS-REQ-01）：写入路径用 ToJSON（只序列化 Data），结构体
+// 自身直序列化今天无人调用；但它是**最可能**被下一个人直接 Marshal 的类型，
+// 没有 tag 时键会变成 Go 名（Symbol / TradeTime …），对端 snake_case 静默丢弃。
+// 所以在这里钉死 snake_case 键名，并由 conformance 的 wire tag 守卫兜底。
 type UnifiedDataPoint struct {
 	// Symbol 是项目约定的规范代码（"600519.SH" / "AAPL"）。
 	// 交易所后缀归一在 connector，不在这里做。
-	Symbol string
+	Symbol string `json:"symbol"`
 
 	// TradeTime 是数据点归属时刻：日频 = 交易日零点；实时 = 快照时刻；
 	// 财报 = 报告期截止日（PIT 可见时刻另走 VisibleAt）。
-	TradeTime time.Time
+	TradeTime time.Time `json:"trade_time"`
 
 	// Source 是 connector 名（"tushare" / "mootdx"），落 `source` 列。
 	// 同一张表里多源口径靠它区分。
-	Source string
+	Source string `json:"source"`
 
 	// DataType 决定写哪张表，取值见 DataType* 常量。
-	DataType string
+	DataType string `json:"data_type"`
 
 	// Data 是该类型的类型化字段（JSONB 形状）。必含键由 connector 声明与
 	// normalizer 决定，不在类型上表达。
-	Data map[string]interface{}
+	Data map[string]interface{} `json:"data"`
 
 	// IngestTime 是落库时刻，**必须由调用方注入**（本包不读时钟）。
-	IngestTime time.Time
+	IngestTime time.Time `json:"ingest_time"`
 
 	// VisibleAt 是按声明的可见锚点导出的 PIT 可见时刻，由写侧闸门填写。
 	// 零值 = 尚未填写，**不得**把它当成 TradeTime 的替代。
-	VisibleAt time.Time
+	VisibleAt time.Time `json:"visible_at"`
 }
 
 // ToJSON 序列化 Data（JSONB 列 / 审计留痕）。

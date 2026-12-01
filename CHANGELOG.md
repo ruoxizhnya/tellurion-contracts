@@ -7,7 +7,57 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.14.0` 已把滑点默认单一化一次发出。
+无未发版改动：`v0.15.0` 已把 wire json tag 纪律与守卫一次发出。
+
+## [v0.15.0] - 2026-12-01
+
+MINOR 发版：**wire json tag 纪律 + 守卫**（`CONTRACTS-REQ-01`；触发方 `tellurion-agent` 的缺陷
+`AGENT-DEFECT-WIRE-JSON-TAG`）。导出面 **583 不变**（无新增/删除符号），`docs/api-surface.txt`
+**零改动**（tag 不进形状指纹）。
+
+- `conformance`（新守卫，零导出符号）：`TestWireStructsHaveJSONTags` —— 反射遍历登记的 wire 根类型
+  （`wireRoots()`：engine 回测请求/响应 + domain 结果/意图/目录行 + market 值对象/事件 + broker 12 类型
+  + run 10 类型 + risk 5 类型 + dataprotocol 数据点）+ **传递闭包**（指针 / 切片 / 数组 / 映射元素 /
+  匿名嵌入）；实现 `json.Marshaler` 的类型跳过。每个导出字段必须有显式 json tag，且键名不得等于
+  Go 字段名（`json:"TrainDays"` = 加了等于没加）；失败信息给完整字段路径。
+- **不默认免检**：AST 审计全仓库包，任何「有导出字段缺 tag」的结构体必须进闭包或进
+  `nonWireStructs` 白名单（逐条写理由）；白名单过期（已进闭包 / 已无缺 tag 字段 / 类型不存在）同样红。
+- `dataprotocol`：`UnifiedDataPoint` 七个字段补显式 snake_case tag（`symbol` / `trade_time` / `source` /
+  `data_type` / `data` / `ingest_time` / `visible_at`）。写入路径仍走 `ToJSON`（只序列化 `Data`）；
+  tag 只影响「有人直接 Marshal 这个结构体」时的键名。
+- `domain`：`ContractVersion` 补 `json:"major"` / `json:"minor"`（嵌在 `ContractDescriptor.Version` 里；
+  此前直序列化键是 `Major`/`Minor`）。
+- **分级（先扫后改）**：全仓 **20** 个结构体有导出字段缺 tag。真进 wire **2** 个（上面两个，已补）；
+  内部类型 **18** 个进白名单并写明理由 —— canonical hash 输入 5（`RunSpecInput` / `DatasetSnapshotInput` /
+  `DateRange` / `StrategyVersionInput` / `StrategyRef`）、配置绑定 2（`TradingConfig` / `PriceLimitConfig`）、
+  wasm abi 进程内形状 5（`HostFnContract` / `HostRegionDeclaration` / `StaticDataImage` /
+  `StaticDataSegment` / `BarEmission`）、进程内判定/比对 3（`InvalidReason` / `KernelCaliber` /
+  `Compatibility`）、构造输入 2（`FeatureKeySpec` / `MarketBarFields`）、费率计算值对象 1（`AShareFees`）。
+- **潜在破坏（如实登记，非实际破坏）**：若消费方此前直接 `json.Marshal` 这两个类型，键名会从 Go 名
+  变成 snake_case。2026-12-01 全仓 grep 实测**无该调用点**（`UnifiedDataPoint` 用 `ToJSON`，
+  `ContractVersion` 只出现在 `ContractDescriptor` 里），所以没有任何已发报文变化；
+  **已发布字段名一个未改**。
+- **历史不变**：canonical hash 编码不走 `encoding/json` ⇒ `14ecab86…` / `873523e7…`、broker 13 条 wire、
+  run_spec 与 provenance 向量全部零改动、断言未动。
+
+### 判据与破坏验证（2026-12-01 本机实测）
+
+- `go test ./conformance -run TestWireStructsHaveJSONTags -v` → PASS（命中真实用例，不是零匹配绿）；
+  `go build ./... && go vet ./... && go test ./... -count=1` 全 0；四条守卫 583/583、572 = 572、0、0。
+- 破坏验证（目录副本 `%TEMP%\tw-req01` 上改坏 / 复跑 / 还原，共享树只留终态）：
+  1. 给 `run.ParentWindows` 加无 tag 的 `Foo int` ⇒ 红：
+     `run.ParentSubmitRequest.WalkForward[].Windows.Foo：缺 json tag`；
+  2. 在 `ParentWindows` 里嵌入字段全无 tag 的 `legacyWindows` ⇒ 红：
+     `…Windows.legacyWindows.Bar：缺 json tag`；
+  3. 把 `WalkForwardParams.TrainDays` 的 tag 改成 `json:"TrainDays"` ⇒ 红：「json tag 键名与 Go 字段名相同」；
+  4. 新增一个无人引用、字段全无 tag 的 `run.brandNewShape` ⇒ 红：「既不在 wire 闭包里、也不在白名单」
+     （这条钉的是「新增结构体默认不受检」）。
+  四处还原后复绿。
+
+### 下游
+
+- 纯守卫 + 两处补 tag，**无编译破坏、无报文变化**：core / agent 升不升 pin 都不影响行为。
+- `tellurion-agent` 的 `AGENT-DEFECT-WIRE-JSON-TAG` 可在升 pin 后关闭：本仓从此挡住同类字段静默消失。
 
 ## [v0.14.0] - 2026-12-01
 
