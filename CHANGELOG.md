@@ -11,8 +11,8 @@
 
 ## [v0.24.0] - 2026-12-01
 
-> **状态：代码已落 `main`，tag `v0.24.0` 待推送**。未推送前下游 `go get` 不到本版
-> （core / orchestration 的 pin 也还不能升）——本节的「已发版」措辞在 tag 推上去之后才成立。
+> **状态：已发版**。`main` 与 annotated tag `v0.24.0` 已于 2026-12-01 推送到 origin
+> （`refs/tags/v0.24.0` → `3f614fc`），下游可 `go get`。
 
 MINOR 变更（纯加法，**无破坏性变更**）：**测试窗锁的签发 / 复判载荷下沉到 `run` 包**（V-27.P3）。
 触发事实：`purge_embargo` 与测试窗锁此前只在 core 的 `pkg/backtest/walkforward` 里存在
@@ -74,8 +74,8 @@ MINOR 变更（纯加法，**无破坏性变更**）：**测试窗锁的签发 /
 
 ## [v0.23.0] - 2026-12-01
 
-> **状态：代码已落 `main`，tag `v0.23.0` 待打标推送**。未推送前下游 `go get` 不到本版
-> （core / orchestration 的 pin 也还不能升）——本节的「已发版」措辞在 tag 推上去之后才成立。
+> **状态：已发版**。`main` 与 annotated tag `v0.23.0` 已于 2026-12-01 推送到 origin
+> （`refs/tags/v0.23.0` → `a539887`），下游可 `go get`；core / orchestration 的 pin 均已收在 `v0.23.0`。
 
 MINOR 变更（纯加法，**无破坏性变更**）：**新增 `shadow/` 包 —— 影子对照五项口径锁的唯一实现**
 （V-25.P2 / E-V25-1，自 core `pkg/backtest/walkforward` 下沉）。触发事实：`shadow_spec_hash`
