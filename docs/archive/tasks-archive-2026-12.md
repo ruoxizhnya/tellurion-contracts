@@ -7,6 +7,7 @@
 
 | ID | 标题 | 收口日期 | commit | 证据 |
 |---|---|---|---|---|
+| `CONTRACTS-REQ-02 / AD-1…AD-11 裁决` | 「没填 ≠ 填了零」逐条落地（17 字段改三态 + AD-10 fail-closed，随 MINOR `v0.17.0`） | 2026-12-01 | 本条施工 commit + 台账 commit | 本文件同节「判据」「破坏验证」「下游」 |
 | `CONTRACTS-REQ-02` | 「可缺失」数值/时间字段不得用值类型 + 登记式守卫（随 MINOR `v0.16.0`） | 2026-12-01 | `637e86b` + 台账 commit | 本文件同节「判据」「破坏验证」 |
 | `CONTRACTS-REQ-01` | wire 结构体显式 json tag + 守卫（随 MINOR `v0.15.0`） | 2026-12-01 | `b69a08d` + 台账 commit | 本文件同节「判据」「破坏验证」 |
 | `CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH` | 滑点默认单一化（paper 与引擎同取 0.001，随 MINOR `v0.14.0`） | 2026-12-01 | `eea84ad` + 台账 commit | 本文件同节「施工记录」 |
@@ -189,3 +190,34 @@
   AD-4（风险利率）会同时牵动 core 的「0 = 取默认」分支与 agent 的请求构造，必须三仓同批。
 - **施工记录**：`637e86b`（守卫 + VisibleAt 改指针 + 登记面 + 发版账）→ 本条台账 commit →
   annotated tag `v0.16.0`。
+
+---
+
+## ✅ CONTRACTS-REQ-02 / AD-1…AD-11 裁决 ｜「没填 ≠ 填了零」（随 MINOR `v0.17.0` 发出）
+
+- **来源**：主任对 REQ-02 挂起的 18 个待裁决字段逐条裁定。原则一句话：**「没填」与「填了零」是两件事**，
+  只要两者在业务上可能不同就必须能区分；**「0 = 取默认」这种便利一律不准留**（= walk-forward 窗口失效同族）。
+- **裁决与落点**：
+  - 改三态 **17 个字段**：`OrderRequest.LimitPrice`（AD-1，含限价/市价交叉校验）、`OrderState.AvgFillPrice`
+    （AD-2，含状态交叉校验）、`BacktestRequest.RiskFreeRate`（AD-4）、`WalkForwardParams.*` 4 个与
+    `ParentWindows.*` 4 个（AD-5，nil = 默认，显式 0 ⇒ 400）、`Dividend.PayDate`（AD-6）、
+    `Stock.MarketCap`（AD-7）、`BacktestResult.MaxDrawdownDate`（AD-8）、`MarketRegime.Sentiment`（AD-9）、
+    `ParameterBounds.DailyTurnoverCap`（AD-10）、`IndexConstituent.OutDate`（AD-11）。
+  - 保持必填 1 个字段：`BacktestRequest.InitialCapital`（AD-3）——值类型 + `Validate` 拒 `<= 0`，
+    「不填就 1e6」的默认删除。
+  - 新增 5 个 `Validate`：`OrderRequest` / `OrderState` / `BacktestRequest` / `WalkForwardParams` / `ParentWindows`。
+- **AD-10 是 fail-closed**：`daily_turnover_cap` 缺键 / `null` = **未配置 ⇒ 拒跑**（`ErrInvalidParams`），
+  不是「不限」；`0` 也不是「不限」而是非法。该口径同时写死在字段注释、`docs/API.md` §5.11、
+  `docs/api-schema.md` §3.5，并有 `TestDailyTurnoverCap_FailClosed_AD10` 挡着。
+- **守卫变化**：删除 `pendingScalarFields` 第三档 —— 「待裁决」不是终态。改为二选一，
+  登记表 38 组 / 124 字段。
+- **判据（2026-12-01 实测）**：`go build ./... && go vet ./... && go test ./... -count=1` 全 0；四条守卫
+  588/588、577 = 577、0、0；`api-surface.txt` diff = `16 / 11`（5 个方法行 + 11 处字段类型）。
+- **破坏验证（五条，目录副本 `%TEMP%\tw-ad17` 用完即删；副本内 `TestReleaseTagShipsCorpus` 因缺 `.git` 红，属伪影）**：
+  1. AD-10 去掉 nil 分支（实现成「不限」）⇒ `TestDailyTurnoverCap_FailClosed_AD10` 红；
+  2. `InitialCapital` 改 `*float64` ⇒ `TestWireScalarFieldsDeclared` 红（「已改成可选表达：条目过期」）；
+  3. `broker.Cash` 加未登记 `ExtraZero int` ⇒ 红（「本字段不在清单里」）；
+  4. 登记表 `Available` 写成 `Availble` ⇒ 红（「不是 wire 闭包里的数值/时间字段」）；
+  5. 把已可选的 `LimitPrice` 登记进必填 ⇒ 红（「已改成可选表达」）。五处还原后复绿。
+- **下游**：`AD-4` / `AD-5` 必须 **core + agent 同批**（报文同一份）。逐仓文件清单见 `CHANGELOG.md` v0.17.0「下游」段。
+
