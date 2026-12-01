@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -18,8 +19,8 @@ func TestOHLCV_JSONRoundTrip(t *testing.T) {
 		Low:       10.3,
 		Close:     10.8,
 		Volume:    1000000.0,
-		Turnover:  10800000.0,
-		TradeDays: 1,
+		Turnover:  f64(10800000.0),
+		TradeDays: iPtr(1),
 		LimitUp:   false,
 		LimitDown: true,
 	}
@@ -33,6 +34,40 @@ func TestOHLCV_JSONRoundTrip(t *testing.T) {
 	}
 	if !reflect.DeepEqual(decoded, original) {
 		t.Fatalf("round-trip mismatch:\n  original=%+v\n  decoded =%+v", original, decoded)
+	}
+}
+
+// TestOHLCV_NilTurnoverIsNotZero 钉住 DATA-OHLCV-NULLABLE-FIELDS 的契约面：
+// 「缺成交额/缺交易日数」必须能与「等于 0」区分。
+//
+// 两条都要成立才算可判：
+//  1. nil 序列化时**键省略**（不发 0、也不发 null —— null 与 0 在部分消费侧同义）；
+//  2. 显式 0 往返后是**非 nil 的 0**，不会被折成 nil。
+//
+// 把 Turnover/TradeDays 改回值类型 ⇒ 第 1 条红（`"turnover":0` 出现在报文里）。
+func TestOHLCV_NilTurnoverIsNotZero(t *testing.T) {
+	minimal := OHLCV{Symbol: "000001.SZ"}
+	data, err := json.Marshal(minimal)
+	if err != nil {
+		t.Fatalf("Marshal failed: %v", err)
+	}
+	if strings.Contains(string(data), "turnover") {
+		t.Fatalf("nil Turnover 必须省略键（缺 ≠ 0），得到 %s", data)
+	}
+	if strings.Contains(string(data), "trade_days") {
+		t.Fatalf("nil TradeDays 必须省略键（缺 ≠ 0），得到 %s", data)
+	}
+
+	explicitZero := `{"symbol":"000001.SZ","turnover":0,"trade_days":0}`
+	var decoded OHLCV
+	if err := json.Unmarshal([]byte(explicitZero), &decoded); err != nil {
+		t.Fatalf("Unmarshal failed: %v", err)
+	}
+	if decoded.Turnover == nil || *decoded.Turnover != 0 {
+		t.Fatalf("显式 0 必须保持为「非 nil 的 0」，得到 %v", decoded.Turnover)
+	}
+	if decoded.TradeDays == nil || *decoded.TradeDays != 0 {
+		t.Fatalf("显式 0 必须保持为「非 nil 的 0」，得到 %v", decoded.TradeDays)
 	}
 }
 
@@ -331,5 +366,7 @@ func TestProvider_IsInterface(t *testing.T) {
 }
 
 func f64Ptr(v float64) *float64 { return &v }
+
+func iPtr(v int) *int { return &v }
 
 func timePtr(t time.Time) *time.Time { return &t }

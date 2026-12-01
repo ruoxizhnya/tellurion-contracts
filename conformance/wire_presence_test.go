@@ -93,8 +93,8 @@ var requiredScalarFields = map[string]scalarRule{
 	},
 
 	"market.OHLCV": {
-		reason: "日线四价与成交量额是行情记录的本体；PIT 可见时刻必填（写入闸门产出）",
-		fields: []string{"Open", "High", "Low", "Close", "Volume", "Turnover", "TradeDays", "Date", "VisibleAt"},
+		reason: "日线四价与成交量是行情记录的本体；PIT 可见时刻必填（写入闸门产出）；turnover/trade_days 已用指针（缺成交额是合法源端行为，nil ≠ 0）",
+		fields: []string{"Open", "High", "Low", "Close", "Volume", "Date", "VisibleAt"},
 	},
 	"market.Dividend":         {reason: "公告日/股权登记日与分红金额必填；0 表示纯送转或纯现金", fields: []string{"ID", "AnnDate", "RecDate", "DivAmt", "StkDiv", "StkRatio", "CashRatio"}},
 	"market.Split":            {reason: "拆股公告与除权日必填；比例 0 表示该侧不发生", fields: []string{"ID", "TradeDate", "AnnDate", "StkDivRatio", "CashDivRatio"}},

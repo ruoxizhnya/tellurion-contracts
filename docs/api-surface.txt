@@ -229,7 +229,7 @@ domain/market/NewMarketBar(MarketBarFields) (MarketBar, error)
 domain/market/NewMarketEvent(MarketBar, uint64) (MarketEvent, error)
 domain/market/NewOrderEvent(string, string, string, cdom.Direction, float64, Optional[float64], int64, time.Time, uint64) (OrderEvent, error)
 domain/market/NewSignalEvent(string, int64, time.Time, float64, string, uint64) (SignalEvent, error)
-domain/market/OHLCV struct{Symbol string; Date time.Time; Open float64; High float64; Low float64; Close float64; Volume float64; Turnover float64; TradeDays int; Frequency Frequency; VisibleAt time.Time; LimitUp bool; LimitDown bool}
+domain/market/OHLCV struct{Symbol string; Date time.Time; Open float64; High float64; Low float64; Close float64; Volume float64; Turnover *float64; TradeDays *int; Frequency Frequency; VisibleAt time.Time; LimitUp bool; LimitDown bool}
 domain/market/OHLCV.VisibleBy(time.Time) bool
 domain/market/Optional.Get() (T, bool)
 domain/market/Optional.MarshalJSON() ([]byte, error)

@@ -22,9 +22,21 @@ type OHLCV struct {
 	// 这里在 2026-10-14（DATA-04）之前存的是「手」而规范层声明「股」，两处不一致
 	// 直接导致 NT 导出路径被 as_quantity 的整数校验拒掉（详见
 	// `tellurion:docs/migrations/052_ohlcv_volume_lots_to_shares.sql`）。
-	Volume    float64 `json:"volume"`
-	Turnover  float64 `json:"turnover"`
-	TradeDays int     `json:"trade_days"`
+	Volume float64 `json:"volume"`
+	// Turnover 成交额，单位 **CNY**。**可缺失**：nil = 源端未披露（≠ 0）。
+	//
+	// 缺成交额是合法的源端行为（次新/停牌/替代数据源只给价量），所以「缺」必须在
+	// 结果里可表达，而不是让整条链路失败。改用指针之前这一列是 `float64` 且读面
+	// 用 `COALESCE(turnover, 0)` 兜底：库里的 NULL 与真实 0 同形，下游把「不知道」
+	// 当「零成交额」参与加权/总额计算，是静默失真（DATA-OHLCV-NULLABLE-FIELDS）。
+	//
+	// 消费侧纪律：拿到 nil **不许默默当 0** —— 要么判为不可判（跳过/降级并显式
+	// 说明），要么显式拒绝，按各自语义选一个。0 是「确为 0」的唯一表达。
+	Turnover *float64 `json:"turnover,omitempty"`
+	// TradeDays 是「当日为该股上市后第几个交易日」。**可缺失**：nil = 未计算/拿不到
+	// （≠ 0）。零值 0 在涨跌停新股价判定里会被读成「上市首日」，与「不知道」同形；
+	// 指针让「不知道」可判（见 PriceLimitInput.TradeDays 的已知不精确说明）。
+	TradeDays *int `json:"trade_days,omitempty"`
 	// Frequency 规范层频率（"1m"/"15m"/"1d"）。
 	//
 	// 零值 "" = **未声明**：遗留取数路径不填这个字段，规范层取数路径

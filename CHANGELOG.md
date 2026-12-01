@@ -7,7 +7,62 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.19.0` 已把晋级证据包补成「带结论」的形状（B4）。
+无未发版改动：`v0.20.0` 已把 `OHLCV` 的成交额/交易日数改成三态。
+
+## [v0.20.0] - 2026-12-01
+
+MINOR 发版（0.x 允许 breaking，按规矩 bump MINOR + 留账）：**`OHLCV` 的成交额与交易日数改三态**
+（`DATA-OHLCV-NULLABLE-FIELDS` 的契约腿）。触发事实：`market.ohlcv_daily_qfq` 的 `turnover` /
+`trade_days` 两列**本来就没有 NOT NULL**，替代数据源只给价量、次新股或停牌期拿不到成交额都是
+**合法的源端行为**；但类型是 `float64` / `int`，读面用 `COALESCE(turnover, 0)` 把库里的 NULL
+折成 0 —— 下游（回测、因子、风控）拿到 0 无从判断「确为零成交额」还是「源端没披露」。
+ADR-0016 第二栏第 2 条「该改」即此。
+
+### 破坏性变更（逐条：旧 → 新）
+
+- `domain/market`：**破坏性（类型）** `OHLCV.Turnover` `float64` → `*float64`、
+  `OHLCV.TradeDays` `int` → `*int`，两者均带 `omitempty`（与 AD-6/AD-7 同口径）。
+  `nil` = 源端未披露 / 未计算；**显式 `0` = 确为 0**，两者必须可分。
+  `TradeDays` 用指针的额外理由：`0` 在涨跌停新股价判定里被读成「上市首日」，
+  与「不知道第几个交易日」同形（`PriceLimitInput.TradeDays` 的已知不精确见 §engine）。
+- 消费侧纪律（写进字段注释与 `docs/API.md`）：拿到 nil **不许默默当 0** ——
+  要么判为不可判（跳过 / 降级并显式说明），要么显式拒绝，按各自语义选一个并写清。
+  「缺」要在结果里可表达，**不许让整条链路因为缺成交额而失败**。
+
+### 守卫与文档
+
+- `conformance`：`market.OHLCV` 必填登记撤下 `Turnover` / `TradeDays` 两字段（已改可选表达），
+  其余七项不变；登记表口径不变（可选表达 / 必填二选一）。
+- `docs/API.md` §4：`OHLCV` 行与本节「单位口径」抬头补三态说明；`docs/api-surface.txt`
+  **1 行形状变更**（`OHLCV` 指纹），已 `-update` 重生成基线。
+- 新增判据 `domain/market.TestOHLCV_NilTurnoverIsNotZero`：nil 序列化**键省略**（不发 0 也不发
+  `null`）；显式 `0` 往返后仍是**非 nil 的 0**。改回值类型 ⇒ 该用例红。
+
+### wire 字节影响（如实登记）
+
+| 字段 | 旧报文 | 新报文 |
+|---|---|---|
+| `ohlcv.turnover` | 恒发数字（缺失时被上游折成 `0`） | nil 时**键省略**；显式 0 发 `0` |
+| `ohlcv.trade_days` | 恒发数字 | nil 时**键省略**；显式 0 发 `0` |
+
+canonical hash 与黄金向量零改动（`OHLCV` 不进任何 hash 输入）。
+
+### 判据
+
+- `gofmt -l domain/` 干净；`go build ./... && go test ./... -count=1` 全 0；
+  四条守卫 `check_api_surface` 610/610、`check_surface_freeze` 599 = 599（`-update` 后）、
+  `check_contract_shape` 0、`check_release_matrix` 0。
+- 顺带补齐上一路漏登的**兼容矩阵 `v0.19` 行**（`v0.19.0` 发版时只写了 CHANGELOG 与 tag，
+  `check_release_matrix` 因此一直红）。
+
+### 下游（必须同批：core + data）
+
+- `tellurion-data`：读面两条 SQL 去掉 `COALESCE(turnover, 0)` / `COALESCE(trade_days, 0)`，
+  NULL 扫进指针；写面 nil 落 NULL（`0` 与 nil 不得混同）。
+- `tellurion`（core）：`pkg/marketdata/aggregate.go`（子 bar 缺成交额 ⇒ 聚合结果为 nil，不累加 0）、
+  `router.go`（scan 与 `o.Turnover = *amount`）、`cmd/dualrun`（对拍把 nil 与 0 判为不同）、
+  `pkg/risk/failure_features.go`、`pkg/strategy/expression/data_provider.go`（各自显式「不可判」）、
+  `pkg/backtest/pricelimit.go`（`TradeDays` 的 nil 语义）逐处处理，任何一处把 nil 当 0 ⇒ 红。
 
 ## [v0.19.0] - 2026-12-01
 
