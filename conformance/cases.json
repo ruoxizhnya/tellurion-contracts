@@ -52,7 +52,7 @@
       "stamp_tax_rate": 0.0005,
       "transfer_fee_rate": 0.00001,
       "min_commission": 5,
-      "slippage_rate": 0.0001
+      "slippage_rate": 0.001
     }
   },
   {
@@ -65,7 +65,7 @@
       "stamp_tax_rate": 0.0005,
       "transfer_fee_rate": 0.00001,
       "min_commission": 5,
-      "slippage_rate": 0.0001
+      "slippage_rate": 0.001
     }
   },
   {
@@ -78,7 +78,7 @@
       "stamp_tax_rate": 0.0005,
       "transfer_fee_rate": 0.00001,
       "min_commission": 5,
-      "slippage_rate": 0.0001
+      "slippage_rate": 0.001
     }
   },
   {
@@ -352,7 +352,7 @@
     "kind": "fee_defaults_via_yaml",
     "sides": ["agent"],
     "input": {"strategy_type": "momentum", "strategy_name": "momentum-conformance", "description": "conformance corpus"},
-    "expect": {"commission_rate": 0.0003, "slippage_rate": 0.0001}
+    "expect": {"commission_rate": 0.0003, "slippage_rate": 0.001}
   },
   {
     "id": "fee-defaults-yaml/generate-with-options",
@@ -369,7 +369,7 @@
         "rebalance_freq": "weekly"
       }
     },
-    "expect": {"commission_rate": 0.0003, "slippage_rate": 0.0001}
+    "expect": {"commission_rate": 0.0003, "slippage_rate": 0.001}
   }
   ,
   {

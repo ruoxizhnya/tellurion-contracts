@@ -504,7 +504,7 @@ fees/AShareFees.Validate() error
 fees/DefaultAShareFees() AShareFees
 fees/DefaultCommissionRate = 0.0003
 fees/DefaultMinCommission = 5.0
-fees/DefaultSlippageRate = 0.0001
+fees/DefaultSlippageRate = FixedSlippageRate
 fees/DefaultStampTaxRate = 0.0005
 fees/DefaultStampTaxRateBefore = 0.001
 fees/DefaultTransferFeeRate = 0.00001

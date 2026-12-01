@@ -7,7 +7,53 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.13.0` 已把本批三笔契约增量一次发出。
+无未发版改动：`v0.14.0` 已把滑点默认单一化一次发出。
+
+## [v0.14.0] - 2026-12-01
+
+MINOR 发版（0.x 阶段：**语义变更按 breaking 记账**）：把「滑点同名两义」收成**全系统单一默认**。
+导出面 **583 不变**（无新增/删除符号）；`docs/api-surface.txt` 只动 1 行 ——
+`fees/DefaultSlippageRate` 的值指纹由 `0.0001` 改为它的派生源 `FixedSlippageRate`
+（同 `engine/DefaultMinCommission = fees.DefaultMinCommission` 的既有写法：别名行记表达式，数值记在源常量那行）。
+
+- `fees`：**破坏性：`DefaultSlippageRate` `0.0001`（0.01%）→ `0.001`（0.1%）**，并改为
+  `DefaultSlippageRate = FixedSlippageRate`（派生，不是第二个数字）。此前它是 paper/模拟盘的默认
+  （`DefaultAShareFees().SlippageRate` / `ApplyDefaults`），而 core 引擎默认
+  （`tellurion:pkg/backtest.DefaultSlippageRate`，同样是 `fees.FixedSlippageRate` 的别名）是 0.1%
+  —— 同一个名字两种含义，回测与模拟盘的成本假设天然差 10 倍，报告里看不出差在哪
+  （core 侧登记为 `CORE-V2-V40-SLIPPAGE-DEFAULT-SPLIT` 缺陷，外发本单）。
+  本单按**方案 A：单一默认**落地；**方案 B（分域改名 `PaperSlippageRate` / `BacktestSlippageRate`）被否**
+  —— 它把「两边不一样」变成合法常态。要不同值的调用方**显式配置**，本仓不加第三个默认。
+- `fees`：新判据 `TestSlippageDefault_SingleTruth` —— 一条测试同时断言
+  `DefaultSlippageRate == 0.001`（引擎默认的**数值**；本仓不 import core，故写成字面量，任一侧改值即红）、
+  `== FixedSlippageRate`、`DefaultAShareFees().SlippageRate` 与 `ApplyDefaults` 同值。
+  破坏验证：把常量改回 `0.0001` ⇒ 该用例红；逐字节还原后复绿（在仓外临时 worktree 做，共享树只留终态）。
+  既有 `TestDefaultAShareFees_RegulatoryValues` 的滑点断言同步 `0.0001 → 0.001`（同一条值钉子，不是黄金向量）。
+- `conformance/cases.json`：`fee-defaults/*`（三例，contracts 侧）与 `fee-defaults-yaml/*`
+  （两例，agent 侧）的 `slippage_rate` 期望值同步为 `0.001`。**期望值来源是本仓实现**
+  （常量改成什么，语料就记什么），不是按某一侧反推。
+- **历史不变（断言零改动仍绿）**：`risk` 的 `14ecab86…` / `873523e7…`、`broker` 的 13 条 wire 向量、
+  `run` 的 run_spec 向量、`engine` 的 provenance / version_hash 向量 —— 一个字没改。
+  滑点默认不进任何 hash 口径，这正是「改默认值 ≠ 改编码」的证据。
+- **登记面**：`docs/API.md` §4 `fees/` 两行改写（删掉「回测真实性旋钮」这套第二说法）+ 新增 §5.9
+  「费率与滑点口径」表（单一默认 / 上游对拍 / 要不同值怎么办 / 行为影响 / 版本留账 / 零改动面）；
+  `docs/api-surface.txt` 由 `check_surface_freeze -update` 重生成（`git diff --numstat` = `1 / 1`）。
+
+### 行为影响与下游（顺序是硬约束）
+
+- **行为变更（可见）**：paper / 模拟盘**成本估算**的滑点 0.01% → 0.1%（10 倍，成本变高、收益更保守）；
+  回测引擎默认**不变**（本来就是 0.1%）。用 `DefaultAShareFees()` / `ApplyDefaults` 做成本估算的
+  消费方都会看到这个变化；显式配置过 `SlippageRate` 的调用方不受影响。
+- **`tellurion`（core）**：升 pin 到 `v0.14.0`。`pkg/backtest/constants.go` 的
+  `DefaultSlippageRate = fees.FixedSlippageRate` **不用改值**；要改的是
+  `pkg/backtest/constants_drift_test.go:41` 那条 `assert.NotEqual(fees.DefaultSlippageRate, DefaultSlippageRate)`
+  （V-40 用来钉「两套默认」的守卫）—— 升 pin 后它会红，语义要反转成
+  `assert.Equal(fees.DefaultSlippageRate, fees.FixedSlippageRate)` 一类的「单一口径」断言；
+  `docs/SPEC.md`「滑点口径」表补一句「全系统单一默认」。
+- **`tellurion-agent`**：升 pin 后 `pkg/ai/yaml/generator.go:194` 的注释
+  （「must use DefaultSlippageRate (0.0001)」）与 `pkg/ai/yaml/generator_test.go:76` 的
+  `slippage_rate: 0.00010` 断言要跟着改成 0.001；`internal/conformance` 读同一份语料自动跟随。
+  不升 pin 不会红（旧常量仍是 0.0001），但会继续生成与回测不同的默认值。
 
 ## [v0.13.0] - 2026-12-01
 

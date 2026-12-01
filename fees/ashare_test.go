@@ -28,8 +28,11 @@ func TestDefaultAShareFees_RegulatoryValues(t *testing.T) {
 	if got.MinCommission != 5.0 {
 		t.Errorf("MinCommission = %f, want 5.0", got.MinCommission)
 	}
-	if got.SlippageRate != 0.0001 {
-		t.Errorf("SlippageRate = %f, want 0.0001", got.SlippageRate)
+	// Not a regulatory value: the system-wide single slippage default
+	// (== engine default == FixedSlippageRate). See
+	// TestSlippageDefault_SingleTruth for the "why one value" guard.
+	if got.SlippageRate != 0.001 {
+		t.Errorf("SlippageRate = %f, want 0.001 (single system-wide default)", got.SlippageRate)
 	}
 }
 
@@ -279,5 +282,42 @@ func TestConstantsAreWiredToAShareFees(t *testing.T) {
 	if d.SlippageRate != DefaultSlippageRate {
 		t.Errorf("DefaultAShareFees.SlippageRate (%f) != DefaultSlippageRate (%f)",
 			d.SlippageRate, DefaultSlippageRate)
+	}
+}
+
+// engineSlippageDefault 是 core 引擎默认滑点的**数值**：
+// `tellurion:pkg/backtest.DefaultSlippageRate = fees.FixedSlippageRate`。
+// 本仓不 import core（跨仓只认版本号），所以引擎默认值在这里写成字面量。
+// core 改了默认值，这条测试会红，逼两边同一批改 —— 那正是它要咬的东西。
+const engineSlippageDefault = 0.001
+
+// TestSlippageDefault_SingleTruth 钉住「全系统只有一套滑点默认」
+// （CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH，方案 A：单一默认）。
+//
+// 曾是两个默认值：paper 侧 `DefaultSlippageRate` = 0.0001（0.01%），
+// 引擎侧 `FixedSlippageRate` = 0.001（0.1%）。同名不同义 ⇒ 回测与 paper
+// 的成本假设天然差 10 倍，而报告里看不出来源。方案 B（分域改名
+// `PaperSlippageRate` / `BacktestSlippageRate`）被否：它把「两边不一样」
+// 变成合法常态；要不同值的调用方自己显式配置，不靠第二个默认值暗示。
+func TestSlippageDefault_SingleTruth(t *testing.T) {
+	if DefaultSlippageRate != engineSlippageDefault {
+		t.Errorf("DefaultSlippageRate = %f, want %f（引擎默认；回测与 paper 必须同值）",
+			DefaultSlippageRate, engineSlippageDefault)
+	}
+	// 两个名字不许各自漂移：`DefaultSlippageRate` 是系统默认，
+	// `FixedSlippageRate` 是 "fixed" 模型的费率名，前者从后者派生。
+	if DefaultSlippageRate != FixedSlippageRate {
+		t.Errorf("DefaultSlippageRate (%f) != FixedSlippageRate (%f)：单一默认被拆回两套",
+			DefaultSlippageRate, FixedSlippageRate)
+	}
+	// paper 侧（DefaultAShareFees / ApplyDefaults）拿到的就是同一个默认值。
+	if got := DefaultAShareFees().SlippageRate; got != DefaultSlippageRate {
+		t.Errorf("DefaultAShareFees().SlippageRate = %f, want %f（paper 默认必须等于系统默认）",
+			got, DefaultSlippageRate)
+	}
+	var zero AShareFees
+	zero.ApplyDefaults()
+	if zero.SlippageRate != DefaultSlippageRate {
+		t.Errorf("ApplyDefaults 的滑点 = %f, want %f", zero.SlippageRate, DefaultSlippageRate)
 	}
 }

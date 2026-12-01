@@ -43,7 +43,8 @@
 //
 //   - 过户费：双边 0.001%
 //
-//   - 滑点：默认假设 0.01%，无监管上限
+//   - 滑点：全系统**单一默认**假设 0.1%（`DefaultSlippageRate` 派生自
+//     `FixedSlippageRate`，即引擎默认），无监管上限；要别的值由调用方显式配置
 //
 //     5. **费率有沿革，回测要按交易日取档**（AUD-20）—— `DefaultStampTaxRate`
 //     是**某个时点**的值（2023-08-28 减半后的 0.05%），不是「永远的值」。
@@ -109,19 +110,33 @@ const (
 	// transfer fee and stamp tax have no minimum.
 	DefaultMinCommission = 5.0
 
-	// DefaultSlippageRate is the default execution slippage
-	// assumption (0.01%). This is NOT a regulatory rate; it
-	// is a backtest realism knob. Set to 0 to disable
+	// DefaultSlippageRate is the **system-wide, single** default
+	// execution slippage assumption (0.1%). This is NOT a
+	// regulatory rate; it is a realism knob. Set to 0 to disable
 	// slippage in deterministic tests.
-	DefaultSlippageRate = 0.0001
+	//
+	// CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH (2026-12-01):
+	// this used to be 0.0001 (0.01%) while core's engine default
+	// (tellurion:pkg/backtest.DefaultSlippageRate, which aliases
+	// FixedSlippageRate) was 0.001 (0.1%) — two defaults under
+	// one name, so backtest and paper cost assumptions differed
+	// by 10x with nothing in the reports saying why. The value is
+	// now the engine default, and the name derives from
+	// FixedSlippageRate so the two can never drift apart.
+	//
+	// A caller that really wants a different number configures it
+	// explicitly; there is deliberately no second default to hint
+	// at a split (no PaperSlippageRate / BacktestSlippageRate).
+	DefaultSlippageRate = FixedSlippageRate
 
 	// FixedSlippageRate is the "fixed" slippage model used
 	// by core's BacktestExecutionService (`tellurion:pkg/backtest/execution`)
 	// when SlippageModel == "fixed".
-	// It is a deliberately pessimistic 0.1% (10x the default)
-	// because the fixed model has no per-order vol feedback —
-	// every order pays the same haircut regardless of
-	// liquidity.
+	// It is a deliberately pessimistic 0.1% because the fixed
+	// model has no per-order vol feedback — every order pays the
+	// same haircut regardless of liquidity. It is also the source
+	// of the system-wide default (see DefaultSlippageRate):
+	// core's DefaultSlippageRate aliases this constant.
 	FixedSlippageRate = 0.001
 )
 
