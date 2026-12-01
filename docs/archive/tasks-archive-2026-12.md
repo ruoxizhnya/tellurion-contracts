@@ -7,6 +7,7 @@
 
 | ID | 标题 | 收口日期 | commit | 证据 |
 |---|---|---|---|---|
+| `CONTRACTS-REQ-02` | 「可缺失」数值/时间字段不得用值类型 + 登记式守卫（随 MINOR `v0.16.0`） | 2026-12-01 | `637e86b` + 台账 commit | 本文件同节「判据」「破坏验证」 |
 | `CONTRACTS-REQ-01` | wire 结构体显式 json tag + 守卫（随 MINOR `v0.15.0`） | 2026-12-01 | `b69a08d` + 台账 commit | 本文件同节「判据」「破坏验证」 |
 | `CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH` | 滑点默认单一化（paper 与引擎同取 0.001，随 MINOR `v0.14.0`） | 2026-12-01 | `eea84ad` + 台账 commit | 本文件同节「施工记录」 |
 | `VR-29` | v0.13.0 契约缺口补丁（熔断阈值 / 名单 hash 下沉 / 切窗参数 tag） | 2026-12-01 | `9b9f687` / `ea01b65` / `ec5b37d` + 发版账 commit | 本文件同节「施工记录」 |
@@ -148,3 +149,43 @@
   「潜在破坏（非实际破坏）」。白名单不允许「历史遗留」整块豁免，过期条目被反向核对挡红。
 - **下游**：无编译/行为变化，core / agent 升 pin 即可；agent 的 `AGENT-DEFECT-WIRE-JSON-TAG` 可关闭。
 - **施工记录**：`b69a08d`（守卫 + 补 tag + 登记面 + 发版账）→ 本条台账 commit → annotated tag `v0.15.0`。
+
+---
+
+## ✅ CONTRACTS-REQ-02 ｜「可缺失」的数值/时间字段不得用值类型（随 MINOR `v0.16.0` 发出）
+
+- **来源**：主任派单（同族缺陷 `ArrivalPrice`：未捕获写 0 → 下游拿 0 算成本）。要求先扫全仓分级，
+  明确可缺失的改三态、拿不准的挂起待裁决，守卫走**登记式**而不是自动推断。
+- **扫描口径**：复用 CONTRACTS-REQ-01 的 wire 根清单 + 传递闭包，枚举 `int*` / `uint*` / `float*` /
+  `time.Time` 字段（指针与 `market.Optional[T]` 记为已可缺失）。路径级 250 条（含嵌套展开重复），
+  去重后按「结构体.字段」裁决。
+- **分级**：
+  - **明确必填 123 个字段 / 37 组** → `requiredScalarFields`，每组写明「0/零值为什么合法」；
+  - **明确可缺失 1 个** → `dataprotocol.UnifiedDataPoint.VisibleAt` 改 `*time.Time`
+    （文档早已写「零值 = 尚未填写」，值类型让这句话在结构上不成立；未填写从此是 `null`）；
+  - **拿不准 18 个字段（AD-1…AD-11）** → `pendingScalarFields`，**本单不替业务决定语义**：
+    `OrderRequest.LimitPrice`、`OrderState.AvgFillPrice`、`BacktestRequest.InitialCapital`、
+    `BacktestRequest.RiskFreeRate`、`WalkForwardParams.*`（4）、`ParentWindows.*`（4）、
+    `Dividend.PayDate`、`Stock.MarketCap`、`BacktestResult.MaxDrawdownDate`、
+    `MarketRegime.Sentiment`、`ParameterBounds.DailyTurnoverCap`、`IndexConstituent.OutDate`。
+- **落点**：`conformance/wire_presence_test.go`（新守卫，零导出符号）、`dataprotocol/dataprotocol.go` +
+  单测（`TestVisibleAt_MissingIsNotZeroTime`）、`docs/API.md`（§4 一行 + 新增 §5.11 含 AD 表）、
+  `docs/api-schema.md`（§3.5）、`AGENTS.md`（CI 步骤）、`CHANGELOG.md` v0.16.0、`README.md` 兼容矩阵、
+  `docs/api-surface.txt`（1 行形状变更，`-update` 重生成）。
+- **判据（2026-12-01 实测）**：`go test ./conformance -run TestWireScalarFieldsDeclared -v` PASS；
+  `go test ./dataprotocol -run TestVisibleAt -v` PASS；`go build ./... && go vet ./... && go test ./... -count=1`
+  全 0；四条守卫 583/583、572 = 572、0、0；`api-surface.txt` diff = `1 / 1`（仅 `UnifiedDataPoint` 的
+  `VisibleAt time.Time` → `*time.Time`）。
+- **破坏验证（四条，目录副本 `%TEMP%\tw-req02`，用完即删）**：
+  1. `broker.Cash` 加未登记 `Extra int` ⇒ 红（「所在结构体已登记必填清单，但本字段不在清单里」）；
+  2. 登记表写一个不存在的字段 ⇒ 红（「不是 wire 闭包里的数值/时间字段，条目过期」）；
+  3. 删掉 `pendingScalarFields` 的 `market.Stock.MarketCap` ⇒ 红（待裁决字段不能悄悄消失）；
+  4. 加 `TempOpt *float64` 并同时登记为必填 ⇒ 红（「已改成可选表达：条目过期，必须删除」）。
+  四处还原后复绿。
+- **风险与留痕**：`visible_at` 的「未填写」编码由 `0001-01-01T00:00:00Z` 变 `null`；全仓无非测试调用点
+  直接 Marshal 该结构体（data 仓只用 `DataType*` 常量 + 本地镜像），记为**潜在破坏**。
+  `ToJSON` / `DeduplicateKey` / connector 语料 / 全部 hash 向量零改动。
+  **AD-1…AD-11 挂起**：裁决后二选一（改三态 或 迁入必填登记）；AD-5（walk-forward 窗口）与
+  AD-4（风险利率）会同时牵动 core 的「0 = 取默认」分支与 agent 的请求构造，必须三仓同批。
+- **施工记录**：`637e86b`（守卫 + VisibleAt 改指针 + 登记面 + 发版账）→ 本条台账 commit →
+  annotated tag `v0.16.0`。
