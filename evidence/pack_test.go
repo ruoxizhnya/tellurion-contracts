@@ -111,6 +111,88 @@ func TestPackRejectsEmptyAndUnknown(t *testing.T) {
 	}
 }
 
+// TestPackPresentMustCarryConclusion 钉住 B4：present 只带坐标不带结论 = 喂不动闸门。
+//
+// 三类改坏都在这里红：包里漏结论、结论缺字段（点名）、坐标与结论各说各的报告。
+func TestPackPresentMustCarryConclusion(t *testing.T) {
+	shadow := validShadowPayload()
+	full := Pack{
+		RunID: "run-candidate",
+		Items: []PackItem{{
+			Class:  ClassShadowComparison,
+			Status: StatusPresent,
+			Ref:    shadow.ReportRef,
+			Hash:   shadow.ReportHash,
+			Shadow: &shadow,
+		}},
+	}
+	if err := full.Validate(); err != nil {
+		t.Fatalf("带完整结论的 present 不应被拒：%v", err)
+	}
+
+	noConclusion := full
+	noConclusion.Items = append([]PackItem(nil), full.Items...)
+	noConclusion.Items[0].Shadow = nil
+	if err := noConclusion.Validate(); err == nil || !strings.Contains(err.Error(), "必须携带 shadow 结论") {
+		t.Fatalf("present 缺结论必须拒绝，实际 %v", err)
+	}
+
+	incomplete := full
+	incomplete.Items = append([]PackItem(nil), full.Items...)
+	broken := validShadowPayload()
+	broken.CandidateVersionHash = ""
+	incomplete.Items[0].Shadow = &broken
+	if err := incomplete.Validate(); err == nil || !strings.Contains(err.Error(), "candidate_version_hash") {
+		t.Fatalf("结论缺候选版本必须拒绝并点名，实际 %v", err)
+	}
+
+	wrongRef := full
+	wrongRef.Items = append([]PackItem(nil), full.Items...)
+	wrongRef.Items[0].Ref = "analytics://shadow-reports/reg-2"
+	if err := wrongRef.Validate(); err == nil || !strings.Contains(err.Error(), "不一致") {
+		t.Fatalf("坐标与结论不一致必须拒绝，实际 %v", err)
+	}
+
+	oos := validOOSPayload()
+	oosItem := Pack{RunID: "run-candidate", Items: []PackItem{{
+		Class:  ClassOOSConclusion,
+		Status: StatusPresent,
+		Ref:    oos.ReportRef,
+		Hash:   oos.ReportHash,
+		OOS:    &oos,
+	}}}
+	if err := oosItem.Validate(); err != nil {
+		t.Fatalf("带完整 oos 结论的 present 不应被拒：%v", err)
+	}
+	oosItem.Items[0].OOS = nil
+	if err := oosItem.Validate(); err == nil || !strings.Contains(err.Error(), "必须携带 oos 结论") {
+		t.Fatalf("present 缺 oos 结论必须拒绝，实际 %v", err)
+	}
+
+	// absent / unavailable 带结论 = 「没有证据却给出结论」，必须拒。
+	absentWithConclusion := PackItem{
+		Class:  ClassShadowComparison,
+		Status: StatusAbsent,
+		Reason: "账本无该类证据",
+		Shadow: &shadow,
+	}
+	if err := absentWithConclusion.Validate(); err == nil || !strings.Contains(err.Error(), "却带结论本体") {
+		t.Fatalf("absent 带结论必须拒绝，实际 %v", err)
+	}
+
+	// identity 是坐标类，不得夹带 shadow/oos 结论。
+	identityWithConclusion := PackItem{
+		Class:  ClassStrategyIdentity,
+		Status: StatusPresent,
+		Ref:    "core://run-provenance/run-candidate",
+		Hash:   strings.Repeat("c", 64),
+		Shadow: &shadow,
+	}
+	if err := identityWithConclusion.ValidateConclusion("run-candidate"); err == nil || !strings.Contains(err.Error(), "不得携带") {
+		t.Fatalf("identity 夹带结论必须拒绝，实际 %v", err)
+	}
+}
+
 func TestStatusAndClassValid(t *testing.T) {
 	for _, s := range []Status{StatusPresent, StatusAbsent, StatusUnavailable} {
 		if !s.Valid() {

@@ -7,7 +7,31 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.18.0` 已把 V2 晋级证据的两类载荷与证据包三态一次发出。
+无未发版改动：`v0.19.0` 已把晋级证据包补成「带结论」的形状（B4）。
+
+## [v0.19.0] - 2026-12-01
+
+MINOR 发版：**证据包携带结论本体**（`CONTRACTS-V2-V43-EVIDENCE-CONCLUSION`）。触发事实：
+`v0.18.0` 的包里只有 `ref` + `hash`，core（B3）拿它喂不动闸门——`present` 也只能报
+`unavailable`，因为闸门要的 `complete` / `basis` / `metrics_total` / `metrics_failed` /
+`passed` 与版本绑定都不在包里。B3 的判据证明了这一点（生产读面到不了放行）。
+
+新增/变更（导出面 **609 → 611**，+2 个导出符号：`PackItem.ValidateConclusion` 与两个
+结构体的形状指纹；`docs/api-surface.txt` 3 行改 + 1 行增，已 `-update`）：
+
+- `ShadowComparisonPayload` 增 `candidate_version_hash` / `baseline_version_hash`（必填，
+  `Validate` 逐项点名）——run id / run_spec 指纹答不了「是哪一版策略」；
+- `OOSPayload` 增 `candidate_version_hash` 与 `basis`（必填、词表内）——闸门要据此判
+  「样本外口径 + 通过」，此前 OOS 载荷没有口径字段；
+- `PackItem` 增结论本体 `shadow` / `oos`（指针，按类互斥）；`Validate` 拒「非 present 带
+  结论」「shadow 与 oos 同时出现」；
+- 新增 `PackItem.ValidateConclusion(runID)`：`present` 的 `shadow_comparison` /
+  `oos_conclusion` **必须**带结论、过各自 `Validate`，且结论里的 `report_ref` /
+  `report_hash` 与条目 `ref` / `hash` 一致；`Pack.Validate` 逐项调用它。
+  缺字段即点名（`candidate_version_hash` 等），不留给消费方补默认值。
+
+判据：`go test ./evidence`（缺结论 / 缺字段 / 坐标与结论不一致 / 非 present 夹带结论 四类
+各自红）+ `go test ./conformance` + 两道形状护栏。
 
 ## [v0.18.0] - 2026-12-01
 

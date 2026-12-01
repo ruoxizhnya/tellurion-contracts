@@ -68,12 +68,20 @@ func (c Class) Valid() bool {
 //   - `present`：`ref`（`scheme://...`）与 `hash` 必填，`reason` 必须为空；
 //   - `absent` / `unavailable`：`ref` / `hash` **必须为空**（半读的坐标不是坐标），
 //     `reason` 必填。
+//
+// B4（2026-12-01）起 `present` 还要带上**结论本体**（`shadow` / `oos`）：
+// 只有坐标的证据喂不动闸门 —— `ref` 说「报告在哪」，结论才说「做完没有、几条没过、
+// 通过没有、是哪一版策略」。校验见 `ValidateConclusion`。
 type PackItem struct {
 	Class  Class  `json:"class"`
 	Status Status `json:"status"`
 	Ref    string `json:"ref,omitempty"`
 	Hash   string `json:"hash,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	// Shadow 仅 `class=shadow_comparison` 且 `status=present` 时出现。
+	Shadow *ShadowComparisonPayload `json:"shadow,omitempty"`
+	// OOS 仅 `class=oos_conclusion` 且 `status=present` 时出现。
+	OOS *OOSPayload `json:"oos,omitempty"`
 }
 
 // Validate 校验单类证据的三态自洽（状态与字段互斥）。
@@ -113,6 +121,56 @@ func (i PackItem) Validate() error {
 			return fmt.Errorf("class %s 报 unavailable 必须写明 reason（读不到什么）", i.Class)
 		}
 	}
+	if i.Shadow != nil && i.OOS != nil {
+		return fmt.Errorf("class %s 同时带了 shadow 与 oos 结论（一条证据只能是一类，混装会让人挑着信）", i.Class)
+	}
+	if i.Status != StatusPresent && (i.Shadow != nil || i.OOS != nil) {
+		return fmt.Errorf("class %s 报 %s 却带结论本体（没有证据就不得给出结论）", i.Class, i.Status)
+	}
+	return nil
+}
+
+// ValidateConclusion 校验 `present` 条目携带的结论本体（`runID` = 证据主体 run）。
+//
+// 规则（B4）：
+//   - `present` 的 `shadow_comparison` / `oos_conclusion` **必须**带对应结论，
+//     且结论过各自的 `Validate(runID)`；缺一项即报错并点名（不留给消费方补默认值）；
+//   - 结论里的 `report_ref` / `report_hash` 必须与条目的 `ref` / `hash` 一致：
+//     坐标与结论各说各的报告，等于「用 A 的结论配 B 的坐标」；
+//   - 其余类别（`strategy_identity` / `v1_elements`）与其余状态不得带结论。
+func (i PackItem) ValidateConclusion(runID string) error {
+	if i.Status != StatusPresent {
+		if i.Shadow != nil || i.OOS != nil {
+			return fmt.Errorf("class %s 报 %s 却带结论本体", i.Class, i.Status)
+		}
+		return nil
+	}
+	switch i.Class {
+	case ClassShadowComparison:
+		if i.Shadow == nil {
+			return fmt.Errorf("class %s 报 present 必须携带 shadow 结论（只有坐标不是结论）", i.Class)
+		}
+		if err := i.Shadow.Validate(runID); err != nil {
+			return fmt.Errorf("shadow 结论不完整：%v", err)
+		}
+		if i.Shadow.ReportRef != i.Ref || i.Shadow.ReportHash != i.Hash {
+			return fmt.Errorf("shadow 结论的报告坐标与该条目的 ref/hash 不一致（ref=%q hash=%q）", i.Ref, i.Hash)
+		}
+	case ClassOOSConclusion:
+		if i.OOS == nil {
+			return fmt.Errorf("class %s 报 present 必须携带 oos 结论（只有坐标不是结论）", i.Class)
+		}
+		if err := i.OOS.Validate(runID); err != nil {
+			return fmt.Errorf("oos 结论不完整：%v", err)
+		}
+		if i.OOS.ReportRef != i.Ref || i.OOS.ReportHash != i.Hash {
+			return fmt.Errorf("oos 结论的报告坐标与该条目的 ref/hash 不一致（ref=%q hash=%q）", i.Ref, i.Hash)
+		}
+	default:
+		if i.Shadow != nil || i.OOS != nil {
+			return fmt.Errorf("class %s 不得携带 shadow/oos 结论本体", i.Class)
+		}
+	}
 	return nil
 }
 
@@ -141,6 +199,9 @@ func (p Pack) Validate() error {
 		}
 		seen[item.Class] = true
 		if err := item.Validate(); err != nil {
+			return err
+		}
+		if err := item.ValidateConclusion(p.RunID); err != nil {
 			return err
 		}
 	}

@@ -852,10 +852,10 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 |---|---|---|---|
 | `BasisOutOfSample` | const | stable | `"out_of_sample"`，影子对照的默认口径（与 strategy / core 同词） |
 | `BasisInSample` | const | stable | `"in_sample"`：可入账，但闸门不得据此晋级 |
-| `ShadowComparisonPayload` | type | stable | 10 字段（`candidate_run_id` / `baseline_run_id` / `baseline_run_spec_hash` / `shadow_spec_hash` / `report_ref` / `report_hash` / `basis` / `complete` / `metrics_total` / `metrics_failed`）。**字段名即证据账本 `kind=shadow_comparison` 的键**，改任一处 = breaking |
-| `ShadowComparisonPayload.Validate` | method | stable | 入参 = 证据主体 run。缺字段 / 裸 `report_ref` / `basis` 词表外 / `complete=false` / `metrics_total<=0` / `metrics_failed` 越界 / 候选 run 与主体不一致 ⇒ 报错（半成品不能冒充结论） |
-| `OOSPayload` | type | stable | 10 字段（`candidate_run_id` / `report_ref` / `report_hash` / `completed` / `passed` / `windows` / `isolation_gap_days` / `train_days` / `test_days` / `step_days`）。**`completed` 与 `passed` 分开**：`completed=true/passed=false` 是合格的失败证据 |
-| `OOSPayload.Validate` | method | stable | 入参 = 证据主体 run。缺坐标 / 裸 `report_ref` / `completed=false` / 五个窗口参数任一 `<=0` ⇒ 报错。**0 不是「未提供」**，没有隔离带的样本外结论不是结论 |
+| `ShadowComparisonPayload` | type | stable | 12 字段（`candidate_run_id` / `baseline_run_id` / `baseline_run_spec_hash` / `shadow_spec_hash` / `candidate_version_hash` / `baseline_version_hash` / `report_ref` / `report_hash` / `basis` / `complete` / `metrics_total` / `metrics_failed`）。两个 `*_version_hash` 是**策略身份**版本（B4 新增；run id / run_spec 指纹答不了「是哪一版策略」）。**字段名即证据账本 `kind=shadow_comparison` 的键**，改任一处 = breaking |
+| `ShadowComparisonPayload.Validate` | method | stable | 入参 = 证据主体 run。缺字段（含两个版本哈希）/ 裸 `report_ref` / `basis` 词表外 / `complete=false` / `metrics_total<=0` / `metrics_failed` 越界 / 候选 run 与主体不一致 ⇒ 报错（半成品不能冒充结论） |
+| `OOSPayload` | type | stable | 12 字段（`candidate_run_id` / `candidate_version_hash` / `basis` / `report_ref` / `report_hash` / `completed` / `passed` / `windows` / `isolation_gap_days` / `train_days` / `test_days` / `step_days`）。**`completed` 与 `passed` 分开**：`completed=true/passed=false` 是合格的失败证据；`candidate_version_hash` 与 `basis` 是 B4 新增 |
+| `OOSPayload.Validate` | method | stable | 入参 = 证据主体 run。缺坐标 / 缺候选版本 / `basis` 词表外 / 裸 `report_ref` / `completed=false` / 五个窗口参数任一 `<=0` ⇒ 报错。**0 不是「未提供」**，没有隔离带的样本外结论不是结论 |
 | `Status` | type | stable | 三态词表（`string` 底层）：`present` / `absent` / `unavailable` |
 | `StatusPresent` | const | stable | `"present"`：读到，必须带 `ref` + `hash` |
 | `StatusAbsent` | const | stable | `"absent"`：查询成功、确实没有；必须带 `reason`，不得带 `ref`/`hash` |
@@ -867,10 +867,11 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `ClassOOSConclusion` | const | stable | `"oos_conclusion"`（账本 `kind=oos`；类名与 kind 名不同是既有口径） |
 | `ClassV1Elements` | const | stable | `"v1_elements"`（文件报告，B3 由 core 合并） |
 | `Class.Valid` | method | stable | 是否四值之一；零值 `""` → false |
-| `PackItem` | type | stable | 一类证据的读取结论：`class` / `status` / `ref` / `hash` / `reason`。状态与字段互斥（present 要坐标、absent/unavailable 要理由且不得带坐标） |
-| `PackItem.Validate` | method | stable | 校验类别与状态词表 + 三者互斥；present 的 `ref` 必须是 `scheme://` 坐标 |
+| `PackItem` | type | stable | 一类证据的读取结论：`class` / `status` / `ref` / `hash` / `reason` + 结论本体 `shadow` / `oos`（B4）。状态与字段互斥（present 要坐标、absent/unavailable 要理由且不得带坐标/结论） |
+| `PackItem.Validate` | method | stable | 校验类别与状态词表 + 三者互斥；present 的 `ref` 必须是 `scheme://` 坐标；非 present 不得带结论本体 |
+| `PackItem.ValidateConclusion` | method | stable | B4：`present` 的 `shadow_comparison` / `oos_conclusion` **必须**带结论且过各自 `Validate(runID)`，结论的 `report_ref`/`report_hash` 必须与条目 `ref`/`hash` 一致；其余类别不得夹带结论。缺字段即点名，不留给消费方补默认值 |
 | `Pack` | type | stable | 证据包读面响应：`run_id` + `items`。**items 不得为空**（空数组无法区分「没有」与「读不到」）；不强制覆盖四类，但列出的每一类都必须带状态 |
-| `Pack.Validate` | method | stable | `run_id` 必填、items 非空、同类不得重复、逐项 `PackItem.Validate` |
+| `Pack.Validate` | method | stable | `run_id` 必填、items 非空、同类不得重复、逐项 `PackItem.Validate` + `PackItem.ValidateConclusion(run_id)` |
 
 <!-- surface:end -->
 

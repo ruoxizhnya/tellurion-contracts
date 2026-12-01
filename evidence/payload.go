@@ -38,10 +38,17 @@ type ShadowComparisonPayload struct {
 	BaselineRunID       string `json:"baseline_run_id"`
 	BaselineRunSpecHash string `json:"baseline_run_spec_hash"`
 	ShadowSpecHash      string `json:"shadow_spec_hash"`
-	ReportRef           string `json:"report_ref"`
-	ReportHash          string `json:"report_hash"`
-	Basis               string `json:"basis"`
-	Complete            bool   `json:"complete"`
+	// CandidateVersionHash / BaselineVersionHash 是**策略身份**版本（不是 run spec 指纹）。
+	//
+	// B4（2026-12-01）新增：闸门要拿「对照双方各自是哪一版策略」去和登记身份比对，
+	// run id / run_spec_hash 都答不了这个问题 —— 同一版策略可以有多条 run。缺了它，
+	// 闸门只能报「缺候选版本」或以默认值猜，两种都不能作为晋级依据。
+	CandidateVersionHash string `json:"candidate_version_hash"`
+	BaselineVersionHash  string `json:"baseline_version_hash"`
+	ReportRef            string `json:"report_ref"`
+	ReportHash           string `json:"report_hash"`
+	Basis                string `json:"basis"`
+	Complete             bool   `json:"complete"`
 	// MetricsTotal / MetricsFailed 是「几条指标参与判定 / 几条没过」。
 	// 只要聚合布尔（constraints_ok）无法区分「1 条没过」与「全部没过」。
 	MetricsTotal  int `json:"metrics_total"`
@@ -59,6 +66,8 @@ func (p ShadowComparisonPayload) Validate(runID string) error {
 		{"baseline_run_id", p.BaselineRunID},
 		{"baseline_run_spec_hash", p.BaselineRunSpecHash},
 		{"shadow_spec_hash", p.ShadowSpecHash},
+		{"candidate_version_hash", p.CandidateVersionHash},
+		{"baseline_version_hash", p.BaselineVersionHash},
 		{"report_ref", p.ReportRef},
 		{"report_hash", p.ReportHash},
 		{"basis", p.Basis},
@@ -91,10 +100,14 @@ func (p ShadowComparisonPayload) Validate(runID string) error {
 // `completed=false` 才是半成品。
 type OOSPayload struct {
 	CandidateRunID string `json:"candidate_run_id"`
-	ReportRef      string `json:"report_ref"`
-	ReportHash     string `json:"report_hash"`
-	Completed      bool   `json:"completed"`
-	Passed         bool   `json:"passed"`
+	// CandidateVersionHash 是该结论对应的**策略身份**版本（B4 新增，理由同影子对照）。
+	CandidateVersionHash string `json:"candidate_version_hash"`
+	// Basis 是评估口径：只有 `out_of_sample` 能作为晋级依据，`in_sample` 可入账但会被闸门拒。
+	Basis      string `json:"basis"`
+	ReportRef  string `json:"report_ref"`
+	ReportHash string `json:"report_hash"`
+	Completed  bool   `json:"completed"`
+	Passed     bool   `json:"passed"`
 	// 折数与窗口参数必须为正：没有隔离带的样本外结论不是结论
 	// （与 core 的 gap=0 禁锁同一条口径）。
 	Windows          int `json:"windows"`
@@ -110,12 +123,17 @@ func (p OOSPayload) Validate(runID string) error {
 		return err
 	}
 	for _, field := range []struct{ name, value string }{
+		{"candidate_version_hash", p.CandidateVersionHash},
+		{"basis", p.Basis},
 		{"report_ref", p.ReportRef},
 		{"report_hash", p.ReportHash},
 	} {
 		if strings.TrimSpace(field.value) == "" {
-			return fmt.Errorf("%s 必填（样本外结论必须可寻址且可比对）", field.name)
+			return fmt.Errorf("%s 必填（样本外结论必须可寻址、可比对、有口径）", field.name)
 		}
+	}
+	if p.Basis != BasisOutOfSample && p.Basis != BasisInSample {
+		return fmt.Errorf("basis 只能是 %s 或 %s，得到 %q", BasisOutOfSample, BasisInSample, p.Basis)
 	}
 	if err := validateAddressableRef("report_ref", p.ReportRef); err != nil {
 		return err

@@ -16,6 +16,8 @@ func validShadowPayload() ShadowComparisonPayload {
 		BaselineRunID:       "run-baseline",
 		BaselineRunSpecHash: "sha256:baseline",
 		ShadowSpecHash:      "sha256:shadow-spec",
+		CandidateVersionHash: "sha256:candidate-version",
+		BaselineVersionHash:  "sha256:baseline-version",
 		ReportRef:           "analytics://shadow-reports/reg-1",
 		ReportHash:          strings.Repeat("a", 64),
 		Basis:               BasisOutOfSample,
@@ -42,6 +44,8 @@ func TestShadowComparisonPayloadValidate(t *testing.T) {
 		{"metrics_failed 越界", func(p *ShadowComparisonPayload) { p.MetricsFailed = 6 }, "metrics_failed"},
 		{"basis 词表外", func(p *ShadowComparisonPayload) { p.Basis = "mixed" }, "basis"},
 		{"候选 run 缺", func(p *ShadowComparisonPayload) { p.CandidateRunID = "" }, "candidate_run_id"},
+		{"缺候选版本", func(p *ShadowComparisonPayload) { p.CandidateVersionHash = "" }, "candidate_version_hash"},
+		{"缺基线版本", func(p *ShadowComparisonPayload) { p.BaselineVersionHash = "" }, "baseline_version_hash"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -71,16 +75,18 @@ func TestShadowComparisonPayloadValidate(t *testing.T) {
 
 func validOOSPayload() OOSPayload {
 	return OOSPayload{
-		CandidateRunID:   "run-candidate",
-		ReportRef:        "core://walkforward/report-1",
-		ReportHash:       strings.Repeat("b", 64),
-		Completed:        true,
-		Passed:           false,
-		Windows:          8,
-		IsolationGapDays: 8,
-		TrainDays:        250,
-		TestDays:         60,
-		StepDays:         60,
+		CandidateRunID:       "run-candidate",
+		CandidateVersionHash: "sha256:candidate-version",
+		Basis:                BasisOutOfSample,
+		ReportRef:            "core://walkforward/report-1",
+		ReportHash:           strings.Repeat("b", 64),
+		Completed:            true,
+		Passed:               false,
+		Windows:              8,
+		IsolationGapDays:     8,
+		TrainDays:            250,
+		TestDays:             60,
+		StepDays:             60,
 	}
 }
 
@@ -108,6 +114,9 @@ func TestOOSPayloadValidate(t *testing.T) {
 		{"step_days 为 0", func(p *OOSPayload) { p.StepDays = 0 }, "step_days"},
 		{"缺 report_hash", func(p *OOSPayload) { p.ReportHash = "" }, "report_hash"},
 		{"裸 ref", func(p *OOSPayload) { p.ReportRef = "walkforward/report-1" }, "可寻址坐标"},
+		{"缺候选版本", func(p *OOSPayload) { p.CandidateVersionHash = "" }, "candidate_version_hash"},
+		{"basis 缺", func(p *OOSPayload) { p.Basis = "" }, "basis"},
+		{"basis 词表外", func(p *OOSPayload) { p.Basis = "mixed" }, "basis"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
