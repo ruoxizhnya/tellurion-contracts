@@ -62,11 +62,21 @@ type Trade struct {
 // CT-06-B (2026-11-10): BacktestParams 只有 core 一个使用方，已迁回
 // `tellurion:pkg/domain`；本包只在 engine 的注释里提到它，不再导出。
 
+// WalkForwardParams 是 walk-forward 的切窗参数。
+//
+// **json tag 是契约的一部分**（2026-12-01 补）：线上口径（`tellurion:docs/openapi.yaml`
+// 的 `walk_forward_params`、前端与 agent 都这么发）是 snake_case。此前四个字段没有 tag，
+// `encoding/json` 只做字段名的大小写不敏感匹配、不认下划线 ⇒ `{"train_days":60}` 会被
+// **整段静默丢弃**并按 250/60/60 跑；`DisallowUnknownFields` 也挡不住（它只拒结构体里
+// 完全没有的键，不拒「有键但匹配不上字段」）。core 侧曾用显式 DTO 绕开它，现在契约自己修。
+//
+// 不加 `omitempty`：这些是整型且 0 本身就是「未提供、按默认口径」的信号，省略键会让
+// 「显式 0」与「没写」在 wire 上不可区分。
 type WalkForwardParams struct {
-	TrainDays    int
-	TestDays     int
-	StepDays     int
-	MinTrainDays int
+	TrainDays    int `json:"train_days"`
+	TestDays     int `json:"test_days"`
+	StepDays     int `json:"step_days"`
+	MinTrainDays int `json:"min_train_days"`
 }
 
 type WalkForwardResult struct {

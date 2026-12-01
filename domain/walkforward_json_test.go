@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -165,5 +166,47 @@ func TestWalkForwardReport_Decode_ExposesUndefined(t *testing.T) {
 	}
 	if got := UndefinedMetricNames(report.Windows[0].UndefinedMetrics); len(got) != 1 || got[0] != "oos_vs_train" {
 		t.Fatalf("窗口级未定义指标应可读，实际 %v", got)
+	}
+}
+
+// TestWalkForwardParams_JSONTags 钉住切窗参数的线上键名（2026-12-01 补 tag）。
+//
+// 修的是什么：没有 json tag 时 `{"train_days":60}` 会被 `encoding/json` 静默丢弃
+// （它只做 Go 字段名的大小写不敏感匹配，不认下划线），于是请求里写的窗口参数从没生效、
+// 一律按 250/60/60 跑。这条用例双向钉：解得到（snake_case 真生效）、出得来（编码也是 snake_case）。
+func TestWalkForwardParams_JSONTags(t *testing.T) {
+	const wire = `{"train_days":60,"test_days":20,"step_days":20,"min_train_days":30}`
+
+	var params WalkForwardParams
+	dec := json.NewDecoder(strings.NewReader(wire))
+	dec.DisallowUnknownFields() // 线上绑定是严格模式，这条腿必须走同一条路
+	if err := dec.Decode(&params); err != nil {
+		t.Fatalf("snake_case 键必须能绑上（严格模式下也不得报未知字段）: %v", err)
+	}
+	if want := (WalkForwardParams{TrainDays: 60, TestDays: 20, StepDays: 20, MinTrainDays: 30}); params != want {
+		t.Fatalf("解码结果 = %+v，期望 %+v —— tag 没生效时这里会是全 0", params, want)
+	}
+
+	raw, err := json.Marshal(params)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if string(raw) != wire {
+		t.Fatalf("编码 = %s，期望 %s（字段名与顺序即 wire 契约）", raw, wire)
+	}
+}
+
+// WalkForwardParams 的字段必须全部带 json tag：漏一个就是「该键静默丢弃」的同一个坑。
+func TestWalkForwardParams_EveryFieldTagged(t *testing.T) {
+	typ := reflect.TypeOf(WalkForwardParams{})
+	want := []string{"train_days", "test_days", "step_days", "min_train_days"}
+	for i := 0; i < typ.NumField(); i++ {
+		field := typ.Field(i)
+		if got := field.Tag.Get("json"); got != want[i] {
+			t.Fatalf("%s 的 json tag = %q，期望 %q", field.Name, got, want[i])
+		}
+	}
+	if typ.NumField() != len(want) {
+		t.Fatalf("字段数 = %d，期望 %d —— 加字段请同时补 tag 与本清单", typ.NumField(), len(want))
 	}
 }
