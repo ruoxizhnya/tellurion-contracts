@@ -7,6 +7,7 @@
 
 | ID | 标题 | 收口日期 | commit | 证据 |
 |---|---|---|---|---|
+| `CONTRACTS-REQ-01` | wire 结构体显式 json tag + 守卫（随 MINOR `v0.15.0`） | 2026-12-01 | `b69a08d` + 台账 commit | 本文件同节「判据」「破坏验证」 |
 | `CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH` | 滑点默认单一化（paper 与引擎同取 0.001，随 MINOR `v0.14.0`） | 2026-12-01 | `eea84ad` + 台账 commit | 本文件同节「施工记录」 |
 | `VR-29` | v0.13.0 契约缺口补丁（熔断阈值 / 名单 hash 下沉 / 切窗参数 tag） | 2026-12-01 | `9b9f687` / `ea01b65` / `ec5b37d` + 发版账 commit | 本文件同节「施工记录」 |
 
@@ -109,3 +110,41 @@
     （「must use DefaultSlippageRate (0.0001)」）与 `pkg/ai/yaml/generator_test.go:76` 的
     `slippage_rate: 0.00010` 断言改 `0.001`；`internal/conformance` 读同一份语料自动跟随。
 - **施工记录**：`eea84ad`（代码 + 语料 + 登记面 + 发版账）→ 本条台账 commit → annotated tag `v0.14.0`。
+
+---
+
+## ✅ CONTRACTS-REQ-01 ｜ wire 结构体必须有显式 json tag + 守卫（随 MINOR `v0.15.0` 发出）
+
+- **来源**：`tellurion-agent:docs/requests/CONTRACTS-REQ-01-wire-json-tags.md`（对应缺陷
+  `AGENT-DEFECT-WIRE-JSON-TAG`）。事故面：`domain.WalkForwardParams` 在 v0.12.0 及以前没有 json tag，
+  wire 键是 `TrainDays`；core 的 snake_case DTO 把未知键静默忽略 ⇒ 四个窗口参数落零、回落 250/60/60，
+  「自定义 walk-forward 窗口」从来没生效过，且无报错、无日志。
+- **分级（先扫后改）**：全仓 **20** 个结构体有导出字段缺 tag。
+  - 真进 wire **2**：`dataprotocol.UnifiedDataPoint`（七字段补 snake_case）、
+    `domain.ContractVersion`（`major`/`minor`；经 `ContractDescriptor.Version` 闭包命中）。
+  - 内部 **18** 进 `nonWireStructs` 白名单并逐条理由：canonical hash 输入 5（`RunSpecInput` /
+    `DatasetSnapshotInput` / `DateRange` / `StrategyVersionInput` / `StrategyRef`）、mapstructure 配置 2
+    （`TradingConfig` / `PriceLimitConfig`）、wasm abi 进程内形状 5（`HostFnContract` /
+    `HostRegionDeclaration` / `StaticDataImage` / `StaticDataSegment` / `BarEmission`）、
+    进程内判定/比对 3（`InvalidReason` / `KernelCaliber` / `Compatibility`）、构造输入 2
+    （`FeatureKeySpec` / `MarketBarFields`）、费率计算值对象 1（`AShareFees`）。
+- **落点**：`conformance/wire_tags_test.go`（新守卫，零导出符号）、`dataprotocol/dataprotocol.go`、
+  `domain/version.go`、`docs/API.md`（§4 两行 + 新增 §5.10）、`docs/api-schema.md`（新增 §3.4）、
+  `AGENTS.md`（CI 步骤）、`CHANGELOG.md` v0.15.0、`README.md` 兼容矩阵。
+- **判据（2026-12-01 实测）**：`go test ./conformance -run TestWireStructsHaveJSONTags -v` → PASS
+  （命中真实用例，非零匹配）；`go build ./... && go vet ./... && go test ./... -count=1` 全 0；
+  四条守卫 583/583、572 = 572、0、0；`api-surface.txt` **零改动**（tag 不进形状指纹）；
+  hash 向量（`14ecab86…` / `873523e7…` / broker 13 条 wire / run_spec / provenance）零改动、断言未动。
+- **破坏验证（四条，目录副本 `%TEMP%\tw-req01`，用完即删；共享树只留终态）**：
+  1. `run.ParentWindows` 加无 tag 的 `Foo int` ⇒ 红，路径
+     `run.ParentSubmitRequest.WalkForward[].Windows.Foo`（证明闭包穿指针 + 切片 + 嵌套）；
+  2. 在 `ParentWindows` 嵌入字段全无 tag 的 `legacyWindows` ⇒ 红（`…Windows.legacyWindows.Bar`）；
+  3. `WalkForwardParams.TrainDays` 的 tag 改 `json:"TrainDays"` ⇒ 红（键名等于 Go 字段名）；
+  4. 新增无人引用、字段全无 tag 的 `run.brandNewShape` ⇒ 红（既不在闭包、也不在白名单，
+     钉死「新增结构体默认不受检」）。
+  四处还原后复绿。
+- **风险与留痕**：两处补 tag 此前无 JSON 消费方（2026-12-01 全仓 grep 无直接 `json.Marshal` 调用点），
+  故无已发报文变化；若外部私仓直接 Marshal 这两类型，键名会由 Go 名变 snake_case —— CHANGELOG 记为
+  「潜在破坏（非实际破坏）」。白名单不允许「历史遗留」整块豁免，过期条目被反向核对挡红。
+- **下游**：无编译/行为变化，core / agent 升 pin 即可；agent 的 `AGENT-DEFECT-WIRE-JSON-TAG` 可关闭。
+- **施工记录**：`b69a08d`（守卫 + 补 tag + 登记面 + 发版账）→ 本条台账 commit → annotated tag `v0.15.0`。
