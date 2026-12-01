@@ -33,7 +33,7 @@ import (
 
 // contractRoots 是四条红线的作用域（目录名，含其子包，如 domain/market）。
 // 新增契约包必须加进来：不在作用域里的包，「没命中」不等于「干净」。
-var contractRoots = []string{"domain", "engine", "fees", "dataprotocol", "risk", "run", "broker"}
+var contractRoots = []string{"domain", "engine", "fees", "dataprotocol", "risk", "run", "broker", "shadow"}
 
 // ignoredDirs 与 check_api_surface 同口径：夹具与 vendored 代码不是本仓的承诺。
 var ignoredDirs = map[string]bool{
@@ -140,7 +140,7 @@ func run(opts options) error {
 	sort.Strings(red)
 	fmt.Fprintf(opts.out, "契约形状核对：%d 个包 / %d 个非测试文件 ｜ 白名单例外 %d 个\n", len(pkgs), len(files), len(allowedNames))
 	if len(red) == 0 {
-		fmt.Fprintln(opts.out, "✅ 无 *Config/*Options/*Impl 形状名，无 DB/驱动 import，七条契约根目录都在")
+		fmt.Fprintf(opts.out, "✅ 无 *Config/*Options/*Impl 形状名，无 DB/驱动 import，%d 条契约根目录都在\n", len(contractRoots))
 		return nil
 	}
 	for _, r := range red {

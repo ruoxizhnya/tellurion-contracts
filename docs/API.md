@@ -873,6 +873,34 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `Pack` | type | stable | 证据包读面响应：`run_id` + `items`。**items 不得为空**（空数组无法区分「没有」与「读不到」）；不强制覆盖四类，但列出的每一类都必须带状态 |
 | `Pack.Validate` | method | stable | `run_id` 必填、items 非空、同类不得重复、逐项 `PackItem.Validate` + `PackItem.ValidateConclusion(run_id)` |
 
+### `shadow/` — 包 `shadow`（影子对照的五项口径锁；2026-12-01 自 core 下沉，`v0.23.0`）
+
+> **为什么在契约里**：这个指纹有三个跨仓消费方 —— orchestration 搬运、core 闸门校验、
+> analytics 装证据。任一仓私有一份实现就是两套真相；而两仓的 `go.mod` 只有
+> contracts/kit，反向 import core 会破坏依赖方向，所以唯一落点是契约。
+>
+> **编码逐字节冻结（v1）**：`Lock` 产出的 `Hash` 是五项渲染串（`window:…;universe:…;cost:…;matching:…;turnover:…;`）
+> 的直接 sha256，**不带域标签**。与 `engine.Canonical` 的域标签纪律刻意不同：core 在换手门
+> 接线前已用同一编码产出过锁档（黄金向量 `2779306d…`），加域标签 = 全量作废，必须升 `v2`
+> 并双跑过渡，不能就地改。
+>
+> **换手项是显式状态，不是指针 nil**：`attached`（带队上限）/ `not_attached`（本部署未接换手门）
+> 两种合法表态；零值（未表态）、`attached` 缺上限、`0` / 负数 / NaN / Inf、`not_attached` 却带上限
+> 一律拒绝。**未接入不折成 0、也不折成无穷** —— 那会把「没有这道门」与「门开到某档」混成同一个指纹。
+
+| 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
+|---|---|---|---|
+| `Caliber` | type | stable | 口径输入：`RunSpec`（`engine.RunSpecInput`，五项里除换手外都从这里读）+ `Turnover`（换手项，不在 run_spec 里，单独显式给） |
+| `Spec` | type | stable | 锁定的五项（`time_window` / `universe` / `cost` / `matching` / `turnover`）+ `hash`。值语义：`Lock` 存副本，发出后改不动 |
+| `Spec.Verify` | method | stable | 先用锁内五项重算并比对 `hash`（不符 ⇒ 「锁档后被改写」，**先于**逐项比对发现），再用新口径 `Lock` 并逐项点名（时间窗/标的池/成本/撮合/换手上限）；空 `hash` ⇒ 不是「同口径证明」 |
+| `Turnover` | type | stable | 换手项值对象：`state` + `cap`（仅 `attached` 时非 nil）。四态见上文 |
+| `TurnoverState` | type | **frozen** | 表态词表（`string` 底层）。新增取值 = MINOR，改既有取值语义 = breaking |
+| `TurnoverAttached` | const | **frozen** | `"attached"` |
+| `TurnoverNotAttached` | const | **frozen** | `"not_attached"`：本部署回测路径未接换手门 —— 显式事实，不是缺失值 |
+| `AttachedTurnover` | func | stable | 构造「已接入 + 上限」；非法值不在此拒、不钳制，由 `Lock` 统一点名 |
+| `NotAttachedTurnover` | func | stable | 构造「未接入」显式状态 |
+| `Lock` | func | stable | 锁口径：缺时间窗 / 缺标的池 / 换手未表态 ⇒ 拒绝（口径未定义 ≠ 口径相同）；成功则写入 `hash` |
+
 <!-- surface:end -->
 
 ---

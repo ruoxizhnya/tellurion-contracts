@@ -7,7 +7,53 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.22.0` 已把「参与率上限」加成 `parameter_bounds` 的可选字段。
+无未发版改动：`v0.23.0` 已把影子对照的五项口径锁加成契约包（`shadow/`）。
+
+## [v0.23.0] - 2026-12-01
+
+> **状态：代码已落 `main`，tag `v0.23.0` 待打标推送**。未推送前下游 `go get` 不到本版
+> （core / orchestration 的 pin 也还不能升）——本节的「已发版」措辞在 tag 推上去之后才成立。
+
+MINOR 变更（纯加法，**无破坏性变更**）：**新增 `shadow/` 包 —— 影子对照五项口径锁的唯一实现**
+（V-25.P2 / E-V25-1，自 core `pkg/backtest/walkforward` 下沉）。触发事实：`shadow_spec_hash`
+在三个真实消费点（orchestration 收单搬运、core 晋级闸门 `checkShadow` 校验、analytics 装证据载荷）
+**全都没有生产者**，闸门只能等调用方把指纹塞进来，缺了就拒 —— 而算法原本只存在于 core 一个私有包里，
+另外两仓的 `go.mod` 只有 contracts/kit，没有任何合法调用路径。
+
+### 新增
+
+- 新包 `shadow`（叶包，只依赖 stdlib + `engine`）：
+  - `Caliber`（口径输入：`engine.RunSpecInput` + 换手项）、`Spec`（锁定的五项 + `hash`）；
+  - `Lock(Caliber) (Spec, error)`：缺时间窗 / 缺标的池 / 换手未表态 ⇒ 拒绝（口径未定义 ≠ 口径相同）；
+  - `Spec.Verify(Caliber) error`：先重算并比对 `hash`（不符 ⇒ 「锁档后被改写」，先于逐项比对发现），
+    再用新口径重锁并**逐项点名**（时间窗 / 标的池 / 成本 / 撮合 / 换手上限）。
+- **换手项改成显式状态对象**（`Turnover` + `TurnoverState` + `AttachedTurnover` / `NotAttachedTurnover`）：
+  - `attached` + 上限 `> 0` 有限值 = 生效上限；
+  - `not_attached` = **本部署回测路径未接换手门**（显式事实，不是缺失值）；
+  - 零值（未表态）/ `attached` 缺上限 / 显式 `0` / 负数 / NaN / Inf / `not_attached` 却带上限 ⇒ 一律拒绝。
+  **未接入既不折成 `0`、也不折成无穷** —— 那会把「没有这道门」与「门开到某档」混成同一个指纹。
+
+### 兼容性
+
+- **编码逐字节冻结（v1）**：`Hash` 是五项渲染串的直接 sha256、**不带域标签**，与 core 旧实现
+  `walkforward.LockShadowCaliber` 逐字节一致；黄金向量 `2779306d…` 取自**旧实现实跑**（不是本包自证），
+  钉在 `TestLockGoldenBytes`。加域标签 = 全部既存锁档作废，须升 v2 并双跑过渡。
+- 导出面 **610 → 620**（+10）；`docs/api-surface.txt` **+10 行**；既有包与符号零改动。
+- 本仓不 import 数据库/驱动（`check_contract_shape` 的 `contractRoots` 已加 `shadow`，新根缺文件同样红）。
+
+### 发布顺序（不得反向）
+
+1. 本仓打 tag `v0.23.0` 并 push（tag 不 push ⇒ 下游 `go get` 不到，等于没发版）；
+2. **再**升 core 的 pin，把 `walkforward.LockShadowCaliber` 改成委托本包（指纹不变），并在 run 执行点
+   用**实际生效值**产出锁档；
+3. orchestration 收单去掉 `shadow_spec_hash` 入参（未知字段严格解码即 400），改为搬运 core 产出的锁档。
+
+### 判据
+
+- `go build ./... && go vet ./shadow && go test ./shadow -count=1` 全 0；
+- `go run ./tools/check_api_surface` / `check_surface_freeze` / `check_release_matrix` / `check_contract_shape` 四条全绿；
+- `TestLockGoldenBytes`（逐字节对齐旧实现）、`TestTurnoverStates`（四态）、`TestVerifyNamesDrift`（逐项点名）、
+  `TestSpecJSONRoundTrip`（状态与上限往返不丢）。
 
 ## [v0.22.0] - 2026-12-01
 

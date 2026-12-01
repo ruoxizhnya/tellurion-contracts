@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 最小绿基座：七条契约根各有一个无害的包。任何红腿都在这上面只动一处。
+// 最小绿基座：八条契约根各有一个无害的包。任何红腿都在这上面只动一处。
 const (
 	okDomain       = "package domain\n\n// Price 是价格。\ntype Price struct{}\n"
 	okEngine       = "package engine\n\n// Run 启动回测。\nfunc Run() {}\n"
@@ -17,6 +17,7 @@ const (
 	okRisk         = "package risk\n\n// Scope 是规则适用范围。\ntype Scope string\n"
 	okRun          = "package run\n\n// ClaimView 是领取到的 run。\ntype ClaimView struct{}\n"
 	okBroker       = "package broker\n\n// OrderRequest 是下单请求。\ntype OrderRequest struct{}\n"
+	okShadow       = "package shadow\n\n// Spec 是锁定的口径。\ntype Spec struct{}\n"
 )
 
 func greenFiles() map[string]string {
@@ -28,6 +29,7 @@ func greenFiles() map[string]string {
 		"risk/base.go":         okRisk,
 		"run/base.go":          okRun,
 		"broker/base.go":       okBroker,
+		"shadow/base.go":       okShadow,
 	}
 }
 
@@ -47,7 +49,7 @@ type shapeCase struct {
 func TestContractShapeLegs(t *testing.T) {
 	cases := []shapeCase{
 		{
-			name:  "绿/七条根都在且没有形状名",
+			name:  "绿/八条根都在且没有形状名",
 			files: greenFiles(),
 		},
 		{
@@ -152,6 +154,7 @@ func TestContractShapeLegs(t *testing.T) {
 				"risk/base.go":         okRisk,
 				"run/base.go":          okRun,
 				"broker/base.go":       okBroker,
+				"shadow/base.go":       okShadow,
 			},
 		},
 		{

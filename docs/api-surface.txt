@@ -597,3 +597,13 @@ run/StrategyManifest struct{StrategyID string; Version string; Frequency market.
 run/StrategyManifest.FeatureNames() []string
 run/StrategyManifest.FeatureRequirement(string) (FeatureRequirement, bool)
 run/StrategyManifest.Validate() error
+shadow/AttachedTurnover(float64) Turnover
+shadow/Caliber struct{RunSpec engine.RunSpecInput; Turnover Turnover}
+shadow/Lock(Caliber) (Spec, error)
+shadow/NotAttachedTurnover() Turnover
+shadow/Spec struct{TimeWindow string; Universe string; Cost string; Matching string; Turnover Turnover; Hash string}
+shadow/Spec.Verify(Caliber) error
+shadow/Turnover struct{State TurnoverState; Cap *float64}
+shadow/TurnoverAttached TurnoverState
+shadow/TurnoverNotAttached TurnoverState
+shadow/TurnoverState string
