@@ -83,6 +83,7 @@ go run ./tools/check_pr_body          # 仅 PR 事件用（stdin 传 PR 正文�
 <!-- matrix:begin -->
 | 契约版本 | 状态 | 支持的 core（`tellurion`） | 支持的 agent（`tellurion-agent`） |
 |---|---|---|---|
+| `v0.22` | 已发版（2026-12-01，**参与率上限进 `parameter_bounds`**，I-V34 流动性门的上限来源）。`ParameterBounds` 增可选 `ParticipationCap *float64`（json `participation_cap,omitempty`）：`nil` = **未登记**（门不在适用集，不启用、不拒跑、不 503，也禁止读成「无限」）、`(0,1]` = 生效上限、显式 `0`/负/NaN/Inf/`>1` = 非法；**不得用 `daily_turnover_cap` 顶替**（量纲不同）。旧四类快照 hash `873523e7…` 与 `14ecab86…` 零改动；导出面 **610 不变**、`api-surface.txt` **1 行形状指纹** | **必须后升**（**先打标推送本仓，再升 core pin**；`DisallowUnknownFields` 下读侧未升 pin 会把带新键的报文整条拒） | 未切（2026-12-01 发版；无消费点） |
 | `v0.21` | 已发版（2026-12-01，**冷静期触发判据进 run 身份**，V-35.P6）。`RunSpecInput` 增可选 `RiskCooldownIdentity`（判据版本 / 冷却窗口 / 亏损统计窗口 / 阈值 bps / 权益口径的规范串，由 core `risk.CooldownTriggerPolicy.Identity()` 产出）；**空值不写帧** ⇒ 未接判据的 run `run_spec_hash` 与黄金向量逐字节不变，接了判据才多一帧。导出面 **610 不变**、`api-surface.txt` **1 行形状指纹** | **必须同批升**（2026-12-01；core 侧 V-35.P6 同批把判据参数写进 run spec，pin 落后 ⇒ 编译面缺字段） | 未切（2026-12-01 发版；无消费点） |
 | `v0.20` | 已发版（2026-12-01，**OHLCV 成交额/交易日数改三态**，`DATA-OHLCV-NULLABLE-FIELDS`）。**破坏性（类型）**：`OHLCV.Turnover` `float64` → `*float64`、`TradeDays` `int` → `*int`（`omitempty`，nil = 缺，0 = 确为 0）；读面禁止 `COALESCE(…,0)` 兜底，消费侧禁止把 nil 当 0。导出面 **611 不变**、`api-surface.txt` **1 行形状指纹**、hash 与黄金向量零改动；顺带补齐漏登的 `v0.19` 矩阵行 | **必须同批升**（2026-12-01；data 读面去 `COALESCE` 与 core 消费点 nil 语义同批，任一消费者把 nil 当 0 ⇒ 红） | 未切（2026-12-01 发版；无 `OHLCV.Turnover` / `TradeDays` 编译消费点，升 pin 随下次批量） |
 | `v0.19` | 已发版（2026-12-01，**证据包携带结论本体**，`CONTRACTS-V2-V43-EVIDENCE-CONCLUSION`）。`ShadowComparisonPayload` / `OOSPayload` 增版本绑定与口径字段（必填，`Validate` 逐项点名）；`PackItem` 增结论本体 + `ValidateConclusion(runID)`（present 必须带结论、非 present 不得夹带）。导出面 **609 → 611** | 未切（2026-12-01 发版；证据包端点接线在 orchestration，core 的消费面归 B3 单） | 未切（2026-12-01 发版；无消费点） |
@@ -104,7 +105,7 @@ go run ./tools/check_pr_body          # 仅 PR 事件用（stdin 传 PR 正文�
 | `v0.3` | 已发版（2026-10-23） | 已切 `v0.3.0`（core `go.mod` 2026-10-24 实测） | 已切 `v0.3.0`（agent `go.mod` 2026-10-24 实测；`replace tellurion` 在册不改） |
 | `v0.2` | 已发版（2026-10-23） | `v0.2.0`（QT-62 wasm 腿随同批切 pin；QT-16 契约腿同批收编） | `v0.2.0`（`replace tellurion` 在册期间与 core 同批升） |
 | `v0.1` | 已发版（2026-10-23） | `v0.1.1`（QT-07 ⑤ 切 pin；`v0.1.0` 为 S2-b 首版） | `v0.1.1`（同批切；`replace tellurion` 在册期间与 core 同批升） |
-| `main`（未发版） | 开发基线，**不做兼容承诺**。`v0.21.0` 已发版，`main` 当前无累积未发版改动（`v0.21.0` 的 tag 与 `main` 同一提交） | 已切 `v0.12.0`（`v0.13.0` … `v0.20.0` 待升，`v0.21.0` 随 V-35.P6 切；`v0.17.0` 必须与 agent 同批，`v0.18.0`/`v0.19.0` 由证据包 B3 单消费，`v0.20.0` 必须与 data 同批） | 已切 `v0.11.0`（八版待升；`v0.17.0` 必须与 core 同批） |
+| `main`（未发版） | 开发基线，**不做兼容承诺**。`v0.22.0` 已发版，`main` 当前无累积未发版改动（`v0.22.0` 的 tag 与 `main` 同一提交） | 已切 `v0.12.0`（`v0.13.0` … `v0.21.0` 待升，`v0.22.0` 随后升 pin；`v0.17.0` 必须与 agent 同批，`v0.18.0`/`v0.19.0` 由证据包 B3 单消费，`v0.20.0` 必须与 data 同批） | 已切 `v0.11.0`（九版待升；`v0.17.0` 必须与 core 同批） |
 <!-- matrix:end -->
 
 首个版本 `v0.1.0` 已于 **2026-10-23** 打在 `main` 上并 push（QT-07 ③-S2-a）；`v0.1.1` 同日发出，唯一目的（PATCH 级，导出面零变化）是把 `conformance/` 语料**打进 tag** —— `v0.1.0` 打在语料落地之前，下游按它取语料必然落空。0.x 阶段按上面的规则允许 breaking，但每一处都在 `CHANGELOG.md` 留了账。使用方一律 `require` 兼容矩阵里最新那一行（今天 `v0.18.0`），**不写 `replace`**（ADR-D31 / D29 §9 C1）。

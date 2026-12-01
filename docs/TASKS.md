@@ -43,6 +43,7 @@ verified-by: 2026-12-01 `CONTRACTS-V2-V43-EVIDENCE-PACK`（新增 `evidence/` �
 - **判据**：`TestMarketBar` / `TestNullSemantics` / `TestStandardEvent` / `TestFeatureKey` / `TestContractVersioning` / `TestTimedValue` / `TestIntentEnvelope` / `TestManifest` / `TestParameterBounds` / `TestRunSpecHashManifest` / `TestMarketBarContract`；另 `risk/snapshot_test.go` 的 `14ecab86…` 旧向量与 `engine` 历史向量必须**不改断言仍绿**（口径未变的证据）。
 - **依赖与顺序**：本仓先发（core / data / agent / strategy 的 W0 条目都 import 本仓新符号）；本仓导出面 391 → 574，`docs/api-surface.txt` 已 `-update`，`docs/API.md` 机器核对区已补齐。
 - **裁决与风险**：`V-12.P1`（W2）写的是 `contracts:engine/event.go`，与 `V-18.P1`（W0）的 `domain/market/event.go` 指向同一套词汇 —— 按 ADR-044 D2「只允许一套名字」取 W0 落点，`V-12.P1` 施工时**只做消费侧接线，不得另建第二套事件类型**（W2 开工前先复核本条）。`RunSpecInput.StrategyManifestHash` 采用「空值不写帧」，历史 hash 不变；若下游要求「无声明即拒绝」，那是执行侧启动校验（core `pkg/strategy`）的职责，不在契约编码里做。
+- **2026-12-01 增量（`v0.22.0`）**：`parameter_bounds` 补可选 `participation_cap`（`*float64`，`(0,1]`；I-V34 流动性门的上限来源）。三态：`nil` = **未登记**（门不在适用集，不启用、不拒跑、不 503，也禁止读成「无限」）、`(0,1]` = 上限、显式 `0`/负/NaN/Inf/`>1` = 非法；**不得用 `daily_turnover_cap` 顶替**（量纲不同）。判据 `TestParticipationCap_ThreeState_AD10`；旧向量 `873523e7…` / `14ecab86…` / `63d60b0f…` 零改动。**发布顺序**：本仓打标推送 → core 升 pin（`DisallowUnknownFields` 下不得反向）→ risk 服务零代码改动。
 
 
 ## 二、跨仓指针（不在本仓，勿双写）

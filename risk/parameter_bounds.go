@@ -61,6 +61,19 @@ type ParameterBounds struct {
 	DailyLossLimit *float64 `json:"daily_loss_limit,omitempty"`
 	// ConsecutiveLossLimit 连续亏损笔数阈值，>= 1。
 	ConsecutiveLossLimit *int `json:"consecutive_loss_limit,omitempty"`
+
+	// ParticipationCap 是单笔可占**当日成交量**的比例，即流动性门（I-V34）的上限来源，
+	// 取值 `(0,1]`（0.1 = 单笔不得超过当日成交量的 10%）。
+	//
+	// 三态（v0.22.0，AD-10 同一纪律）：
+	//   - nil（缺键 / `null`）= **未登记**：流动性门**不在适用集**，消费方不得启用它，
+	//     也不得读成「参与率无限」；这是「本部署没声明这道门」，不是「配置缺失」。
+	//   - `(0,1]` = 生效上限；
+	//   - 显式 `0` / 负数 / NaN / Inf / `> 1` = **非法值**（0 不是「不限」，写它一律拒）。
+	//
+	// 与 `daily_turnover_cap` 的区别（**不可互相顶替**）：换手占的是自己的净值，
+	// 参与率占的是市场成交量，量纲不同；拿换手上限当参与率上限就是凭空造上限。
+	ParticipationCap *float64 `json:"participation_cap,omitempty"`
 }
 
 // circuitThresholdKeys 是熔断阈值键的**冻结顺序**（`MissingCircuitThresholds` 的输出序）。
@@ -140,6 +153,15 @@ func (b ParameterBounds) Validate() error {
 	if b.ConsecutiveLossLimit != nil && *b.ConsecutiveLossLimit < 1 {
 		return fmt.Errorf("%w: parameter_bounds.consecutive_loss_limit 必须 >= 1（未登记请省略该键），得到 %d",
 			ErrInvalidParams, *b.ConsecutiveLossLimit)
+	}
+	// 参与率上限（v0.22.0）：nil = 未登记（流动性门不在适用集，不是「无限」），
+	// 显式值必须落在 (0,1]；0 不是「不限」，是非法值。
+	if b.ParticipationCap != nil {
+		if math.IsNaN(*b.ParticipationCap) || math.IsInf(*b.ParticipationCap, 0) ||
+			*b.ParticipationCap <= 0 || *b.ParticipationCap > 1 {
+			return fmt.Errorf("%w: parameter_bounds.participation_cap 必须是 (0,1] 内的有限值（未登记请省略该键，不要写 0），得到 %v",
+				ErrInvalidParams, *b.ParticipationCap)
+		}
 	}
 	return nil
 }

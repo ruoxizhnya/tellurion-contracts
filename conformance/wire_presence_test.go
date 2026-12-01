@@ -105,7 +105,7 @@ var requiredScalarFields = map[string]scalarRule{
 	"market.FundamentalData":  {reason: "财报行的报告期/披露日/可得日/落库时刻与主键必填", fields: []string{"ID", "AnnDate", "EndDate", "TradeDate", "CreatedAt"}},
 	"domain.MarketRegime":     {reason: "状态识别结果必带观测时刻；sentiment 已改指针（AD-9：0 = 中性，nil = 未计算）", fields: []string{"Timestamp"}},
 
-	"risk.ParameterBounds": {reason: "风控上限恒有值（0 不作为「不限」的哨兵）；熔断阈值与 daily_turnover_cap 已用指针（后者 nil 拒跑，见 Validate）", fields: []string{"MaxPositionWeight", "MaxLeverage", "StopLossMin", "StopLossMax", "IndustryExposureCap", "StyleExposureCap"}},
+	"risk.ParameterBounds": {reason: "风控上限恒有值（0 不作为「不限」的哨兵）；熔断阈值与 daily_turnover_cap 已用指针（后者 nil 拒跑，见 Validate）；participation_cap 亦用指针（nil = 未登记，流动性门不在适用集）", fields: []string{"MaxPositionWeight", "MaxLeverage", "StopLossMin", "StopLossMax", "IndustryExposureCap", "StyleExposureCap"}},
 	"risk.Snapshot":        {reason: "快照生成时刻必填", fields: []string{"CreatedAt"}},
 	"risk.SnapshotRule":    {reason: "规则修订号必填", fields: []string{"Revision"}},
 	"risk.BlacklistEntry": {

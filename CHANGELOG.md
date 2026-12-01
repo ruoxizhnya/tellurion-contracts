@@ -7,7 +7,49 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.21.0` 已把「冷静期判据身份」加成 `run_spec_hash` 的可选帧。
+无未发版改动：`v0.22.0` 已把「参与率上限」加成 `parameter_bounds` 的可选字段。
+
+## [v0.22.0] - 2026-12-01
+
+MINOR 发版（纯加法，**无破坏性变更**）：**`parameter_bounds` 新增可选 `participation_cap`**
+（I-V34 流动性门的上限来源）。触发事实：core 的流动性门只消费一个 `Bounds.ParticipationCap`，
+而契约里没有这个字段 —— 手工单没有合法来源，只能填 0（= 本链没有这道门）；
+用 `daily_turnover_cap` 近似被明确否掉：一个占自己的净值、一个占市场成交量，**量纲不同**，
+拿前者顶替就是凭空造上限。
+
+### 新增
+
+- `risk.ParameterBounds.ParticipationCap *float64`，json `participation_cap,omitempty`。
+  三态（AD-10 同一纪律，**但 nil 语义不同**）：
+  - `nil`（缺键 / `null`）= **未登记**：流动性门**不在适用集**，消费方不得启用它，
+    也不得读成「参与率无限 / 不限制」。这是「本部署没声明这道门」，**不是**配置缺失，
+    **不拒跑、不 503**；
+  - `(0,1]` = 生效上限；
+  - 显式 `0` / 负数 / NaN / Inf / `> 1` = **非法值**（0 不是「不限」），`Validate` 一律拒。
+- 消费侧必须分清三种状态：`not_configured`（未登记，门不在适用集）／`not_evaluated`
+  （声明适用但 ADT 不可判：缺数据 / 陈旧 / 样本不足）／`reject`（超限）。
+  把 `nil` 做成 503 会把「治理面没登记一个值」变成「每张手工单都停机」。
+
+### 兼容性
+
+- **旧编码零改动**：可选字段 `omitempty` + nil 不进编码，旧四类快照 hash `873523e7…`、
+  `Snapshot` 黄金向量 `14ecab86…`、不含该键的边界快照 `63d60b0f…` 全部不变；
+  新增判据 `TestParticipationCap_ThreeState_AD10` 反向钉住这一点。
+- 导出面 **610 不变**（只加结构体字段，不加符号）；`docs/api-surface.txt` **1 行指纹**（`-update`）。
+- `TestParameterBoundsFrozenParamKeys` 键清单加 `participation_cap`（第 12 键）。
+
+### 发布顺序（不得反向）
+
+1. 本仓打 tag `v0.22.0` 并 push（tag 不 push ⇒ 下游 `go get` 不到，等于没发版）；
+2. **再**升 core 的 pin（`DisallowUnknownFields`：读侧没升 pin 的仓会把带新键的报文**整条拒**，
+   所以契约必须先发、读侧后升）；
+3. risk 服务侧零代码改动（薄转发 contracts 的严格解码，字段随结构体透传）。
+
+### 判据
+
+- `go build ./... && go vet ./risk && go test ./... -count=1` 全 0；
+  四条守卫 `check_api_surface` 610/610、`check_surface_freeze` 599 = 599（`-update` 后）、
+  `check_contract_shape` 0、`check_release_matrix` 0。
 
 ## [v0.21.0] - 2026-12-01
 

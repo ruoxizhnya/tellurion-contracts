@@ -549,7 +549,7 @@ risk/ErrInvalidRuleType = errors.New("rule type is not in the frozen enum")
 risk/ErrInvalidScope = errors.New("scope is not in the frozen enum")
 risk/ErrSnapshotMismatch = errors.New("snapshot hash does not match content")
 risk/MaxParamsBytes = 64 << 10
-risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; StopLossMin float64; StopLossMax float64; IndustryExposureCap float64; StyleExposureCap float64; DailyTurnoverCap *float64; BoundsVersion string; MaxDrawdownLimit *float64; DailyLossLimit *float64; ConsecutiveLossLimit *int}
+risk/ParameterBounds struct{MaxPositionWeight float64; MaxLeverage float64; StopLossMin float64; StopLossMax float64; IndustryExposureCap float64; StyleExposureCap float64; DailyTurnoverCap *float64; BoundsVersion string; MaxDrawdownLimit *float64; DailyLossLimit *float64; ConsecutiveLossLimit *int; ParticipationCap *float64}
 risk/ParameterBounds.MissingCircuitThresholds() []string
 risk/ParameterBounds.Validate() error
 risk/ParseParameterBounds(json.RawMessage) (ParameterBounds, error)

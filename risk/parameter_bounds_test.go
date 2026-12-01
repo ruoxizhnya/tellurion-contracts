@@ -3,6 +3,7 @@ package risk
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"reflect"
 	"sort"
 	"strings"
@@ -275,6 +276,7 @@ func TestParameterBoundsFrozenParamKeys(t *testing.T) {
 		"max_drawdown_limit",
 		"max_leverage",
 		"max_position_weight",
+		"participation_cap",
 		"stop_loss_max",
 		"stop_loss_min",
 		"style_exposure_cap",
@@ -327,4 +329,94 @@ func TestDailyTurnoverCap_FailClosed_AD10(t *testing.T) {
 	if _, err := ParseParameterBounds(json.RawMessage(goodCap)); err != nil {
 		t.Fatalf("显式正上限应合法，得到 %v", err)
 	}
+}
+
+// TestParticipationCap_ThreeState_AD10 钉住 v0.22.0 的三态（AD-10 同一纪律）：
+//   - 缺键 / `null` = **未登记**（流动性门不在适用集；**不是**「参与率无限」，也**不是**配置缺失）；
+//   - `(0,1]` = 生效上限；
+//   - 显式 `0` / 负数 / NaN / Inf / `> 1` = **非法**。
+//
+// 与 `daily_turnover_cap` 的差异是刻意的：换手门对任何策略都适用，所以那边 nil 拒跑；
+// 流动性门只在 preset 声明适用时才入集，所以这边 nil 必须能登记为「不声明」。
+func TestParticipationCap_ThreeState_AD10(t *testing.T) {
+	t.Run("缺键 = 未登记", func(t *testing.T) {
+		bounds, err := ParseParameterBounds(json.RawMessage(boundsBaseJSON))
+		if err != nil {
+			t.Fatalf("v0.11.0 形状的边界必须仍可解析（纯加法），得到 %v", err)
+		}
+		if bounds.ParticipationCap != nil {
+			t.Fatalf("缺键必须是 nil（未登记），得到 %v", *bounds.ParticipationCap)
+		}
+	})
+
+	t.Run("null 等同未登记", func(t *testing.T) {
+		raw := strings.Replace(boundsBaseJSON, "{", `{"participation_cap": null,`, 1)
+		bounds, err := ParseParameterBounds(json.RawMessage(raw))
+		if err != nil {
+			t.Fatalf("null 应被当作未登记: %v", err)
+		}
+		if bounds.ParticipationCap != nil {
+			t.Fatalf("null 必须解成 nil（未登记），得到 %v", *bounds.ParticipationCap)
+		}
+	})
+
+	t.Run("合法上限 (0,1]", func(t *testing.T) {
+		for _, v := range []string{"0.1", "1"} {
+			raw := strings.Replace(boundsBaseJSON, "{", `{"participation_cap": `+v+`,`, 1)
+			bounds, err := ParseParameterBounds(json.RawMessage(raw))
+			if err != nil {
+				t.Fatalf("participation_cap=%s 应合法，得到 %v", v, err)
+			}
+			if bounds.ParticipationCap == nil {
+				t.Fatalf("participation_cap=%s 解成 nil", v)
+			}
+		}
+	})
+
+	t.Run("非法取值一律拒", func(t *testing.T) {
+		for _, v := range []string{"0", "-0.1", "1.0001"} {
+			raw := strings.Replace(boundsBaseJSON, "{", `{"participation_cap": `+v+`,`, 1)
+			_, err := ParseParameterBounds(json.RawMessage(raw))
+			if err == nil || !strings.Contains(err.Error(), "participation_cap") {
+				t.Fatalf("participation_cap=%s 必须被拒且点名该键，得到 %v", v, err)
+			}
+			if !errors.Is(err, ErrInvalidParams) {
+				t.Fatalf("错误必须可 errors.Is(ErrInvalidParams)，得到 %v", err)
+			}
+		}
+	})
+
+	t.Run("NaN / Inf 经 Validate 拒（JSON 表达不了）", func(t *testing.T) {
+		for _, v := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+			bounds, err := ParseParameterBounds(json.RawMessage(boundsBaseJSON))
+			if err != nil {
+				t.Fatalf("基线必须可解析: %v", err)
+			}
+			bounds.ParticipationCap = &v
+			if err := bounds.Validate(); !errors.Is(err, ErrInvalidParams) || !strings.Contains(err.Error(), "participation_cap") {
+				t.Fatalf("participation_cap=%v 必须被 Validate 拒，得到 %v", v, err)
+			}
+		}
+	})
+
+	t.Run("显式登记进入快照 hash，缺省不进", func(t *testing.T) {
+		base := boundsRule()
+		withCap := boundsRule()
+		withCap.Params = json.RawMessage(strings.Replace(string(base.Params), "{", `{"participation_cap": 0.1,`, 1))
+		baseHash, err := Snapshot{Rules: append(legacyRules(), base)}.Hash()
+		if err != nil {
+			t.Fatalf("基线快照报错: %v", err)
+		}
+		const wantBase = "63d60b0fa6c8c25ea69711c9a2473a2574bb2301e4e7042cbe8f5d1d9e637d8b"
+		if baseHash != wantBase {
+			t.Fatalf("不含 participation_cap 的快照 hash = %s，期望 %s（旧边界编码不得改变）", baseHash, wantBase)
+		}
+		capHash, err := Snapshot{Rules: append(legacyRules(), withCap)}.Hash()
+		if err != nil {
+			t.Fatalf("含参与率上限的快照必须可哈希: %v", err)
+		}
+		if capHash == baseHash {
+			t.Fatal("participation_cap 没有进入 hash（同 hash 不同内容）")
+		}
+	})
 }

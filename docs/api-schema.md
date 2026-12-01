@@ -200,6 +200,24 @@ tellurion.risk_blacklist_list.v1\n
   `test_window_lock` 报文在新版本下四个参数会解成 0 ⇒ `Verify` 的 `digest` 比对**报错拒跑**，
   不会静默按默认值跑。需要保留旧锁档的部署，应在升级前重新签发锁。
 
+#### 3.3.4 `parameter_bounds` 的参与率上限（`v0.22.0`，可选字段，不新增族）
+
+| 键 | 类型 | 域 | 缺省（缺键 / `null`） |
+|---|---|---|---|
+| `participation_cap` | `*float64` | `(0,1]` | **未登记**：流动性门不在适用集，消费方不得启用它 |
+
+- **三种状态必须分清**：`not_configured`（未登记，门不在适用集）／`not_evaluated`
+  （声明适用但 ADT 不可判：缺数据 / 陈旧 / 样本不足）／`reject`（超限）。混成一个都是错的。
+- **nil 不走 AD-10 的「拒跑」**：换手门对任何策略都适用（nil = 配置缺失 ⇒ 拒跑）；
+  流动性门只在 preset 声明适用时才入集，所以 nil = **不声明**，门保持不在适用集。
+  但也**禁止**把 nil 读成「参与率无限 / 不限制」——「未声明」与「无上限」是两件事。
+  把 nil 做成 503 会把「治理面没登记一个值」变成「每张手工单都停机」。
+- **不得用 `daily_turnover_cap` 顶替**：一个占自己的净值、一个占市场成交量，量纲不同；
+  拿前者当后者就是凭空造上限。
+- 显式 `0` / 负数 / NaN / Inf / `> 1` = **非法值**（0 不是「不限」），`Validate` 一律拒。
+- 兼容判据：缺键时解析结果与 hash 不变（`risk/parameter_bounds_test.go` 的 `873523e7…` 零改动，
+  `TestParticipationCap_ThreeState_AD10` 钉住三态）。
+
 ### 3.4 wire 结构体的 json tag 纪律（`v0.15.0` 定死，CONTRACTS-REQ-01）
 
 - **规则**：进 wire（请求 / 响应 / 事件 / 嵌套子结构 / 数组元素）的结构体，每个导出字段必须有**显式**
@@ -230,6 +248,8 @@ tellurion.risk_blacklist_list.v1\n
 - **AD-10 是 fail-closed（写给实现方）**：`risk.ParameterBounds.DailyTurnoverCap` 缺键 / `null`
   **不是**「不限换手」，而是**未配置 ⇒ 必须拒跑**（`ParseParameterBounds` 返回 `ErrInvalidParams`）。
   把它映射成「不限制 / 无穷大 / 跳过该风控」的实现在契约上就是错的；显式 `0` 也是非法值。
+- **`participation_cap` 的 nil 例外（`v0.22.0`）**：它缺键 / `null` = **未登记**（流动性门不在适用集），
+  **不拒跑、不 503**；但仍禁止读成「参与率无限」。三态口径见 §3.3.4。
 
 ## 4. 版本与兼容
 

@@ -732,8 +732,8 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `ErrInvalidScope` | var | stable | `"scope is not in the frozen enum"` |
 | `ErrInvalidParams` | var | stable | `"rule params are invalid"` |
 | `ErrSnapshotMismatch` | var | stable | `"snapshot hash does not match content"` |
-| `ParameterBounds` | struct | stable | `parameter_bounds` 族的 params 形状（V-33.P2 / ADR-046 D1）。必填 7 键：`max_position_weight` / `max_leverage` / `stop_loss_min` / `stop_loss_max` / `industry_exposure_cap` / `style_exposure_cap` / `bounds_version`；**可选**三键（`v0.13.0`，I-V36.P2 / ADR-046 D5）：`max_drawdown_limit` / `daily_loss_limit`（`*float64`，`(0,1]`）、`consecutive_loss_limit`（`*int`，`>= 1`）。指针 = 三态：缺键 / `null` = **未登记**（消费方按保守默认并告警），显式 `0` 是**非法值**（比例阈值的 0 = 一有亏损就熔断，与「停用」正好相反）。**`daily_turnover_cap` 自 `v0.17.0` 起是 `*float64` 且 fail-closed（AD-10）**：nil = 未配置 ⇒ **拒跑**（`Validate` 返回 `ErrInvalidParams`），**禁止读成「不限」**；`> 0` = 生效上限；`0` / 负数 / NaN / Inf = 非法。键集合由 `TestParameterBoundsFrozenParamKeys` 钉死 |
-| `ParameterBounds.Validate` | method | stable | 校验边界自洽：缺 `bounds_version` / 权重类不在 `(0,1]` / 杠杆 `<1` / 止损区间倒序 / 换手 `<=0` / 熔断阈值越界 ⇒ `ErrInvalidParams`。纯函数 |
+| `ParameterBounds` | struct | stable | `parameter_bounds` 族的 params 形状（V-33.P2 / ADR-046 D1）。必填 7 键：`max_position_weight` / `max_leverage` / `stop_loss_min` / `stop_loss_max` / `industry_exposure_cap` / `style_exposure_cap` / `bounds_version`；**可选**三键（`v0.13.0`，I-V36.P2 / ADR-046 D5）：`max_drawdown_limit` / `daily_loss_limit`（`*float64`，`(0,1]`）、`consecutive_loss_limit`（`*int`，`>= 1`）。指针 = 三态：缺键 / `null` = **未登记**（消费方按保守默认并告警），显式 `0` 是**非法值**（比例阈值的 0 = 一有亏损就熔断，与「停用」正好相反）。**`daily_turnover_cap` 自 `v0.17.0` 起是 `*float64` 且 fail-closed（AD-10）**：nil = 未配置 ⇒ **拒跑**（`Validate` 返回 `ErrInvalidParams`），**禁止读成「不限」**；`> 0` = 生效上限；`0` / 负数 / NaN / Inf = 非法。**可选 `participation_cap`（`v0.22.0`，I-V34 流动性门的上限来源）**：`*float64`，`(0,1]`；缺键 / `null` = **未登记**（流动性门不在适用集，消费方不得启用它，**也不得读成「参与率无限」**，但**不是**配置缺失、不拒跑）；显式 `0` / 负数 / NaN / Inf / `> 1` = 非法。它**不能**用 `daily_turnover_cap` 顶替：一个占自己净值、一个占市场成交量，量纲不同。键集合由 `TestParameterBoundsFrozenParamKeys` 钉死 |
+| `ParameterBounds.Validate` | method | stable | 校验边界自洽：缺 `bounds_version` / 权重类不在 `(0,1]` / 杠杆 `<1` / 止损区间倒序 / 换手 `<=0` / 熔断阈值越界 / `participation_cap` 显式越界 ⇒ `ErrInvalidParams`。纯函数 |
 | `ParameterBounds.MissingCircuitThresholds` | method | stable | 纯函数（`v0.13.0`）：返回**未登记**的熔断阈值键名，按冻结顺序（`max_drawdown_limit` → `daily_loss_limit` → `consecutive_loss_limit`），全登记时 `nil`。消费方据此落实「阈值缺失→默认保守并告警」；契约**不**在此拍默认常数值（默认松紧属消费侧策略） |
 | `ParseParameterBounds` | func | stable | 严格解码 `parameter_bounds` 的 params：`DisallowUnknownFields` + 尾部内容检查 + `Validate`；未知键 / 缺键 / 非对象 / 尾部多余一律 `ErrInvalidParams`（fail-closed） |
 | `RuleTypeParameterBounds` | const | stable | `"parameter_bounds"`（见上 `RuleTypeParameterBounds` 行） |
@@ -1079,6 +1079,16 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 > ⚠️ **AD-10 是 fail-closed，不是「可选」**（写给下游实现者）：`daily_turnover_cap` 缺键 / `null`
 > **不是**「不限换手」，而是**配置缺失 ⇒ 必须拒跑**。任何把 `nil` 映射成「不限制 / 无穷大 / 跳过该风控」
 > 的实现在契约上都是错的，`TestDailyTurnoverCap_FailClosed_AD10` 与 `docs/API.md` 这段一起挡它。
+
+> ⚠️ **`participation_cap`（`v0.22.0`）的 nil 不走 AD-10 的「拒跑」**（写给下游实现者）：
+> 换手门对任何策略都适用，所以它 nil = 配置缺失；流动性门**只在 preset 声明适用时才入集**，
+> 所以 `participation_cap` 缺键 / `null` = **未登记**，消费方据此**不启用流动性门**，门保持在
+> 适用集之外（形态是「本部署没声明这道门」）。仍禁止把 nil 读成「参与率无限 / 不限制」——
+> 「未声明」与「无上限」是两件事。三种状态必须分清：
+> `not_configured`（未登记，门不在适用集）／`not_evaluated`（声明适用但 ADT 不可判）／
+> `reject`（超限）。把 `nil` 做成 503 会把「治理面没登记一个值」变成「每张手工单都停机」，
+> 与 AD-10 的 fail-closed 不是同一种失败。
+> 显式 `0` / 负数 / NaN / Inf / `> 1` 仍是**非法值**（写它一律拒，0 不是「不限」）。
 
 **wire 影响（如实登记，逐条）**
 
