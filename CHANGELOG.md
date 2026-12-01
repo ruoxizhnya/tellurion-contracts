@@ -7,7 +7,38 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.17.0` 已把 AD-1…AD-11 裁决一次发出。
+无未发版改动：`v0.18.0` 已把 V2 晋级证据的两类载荷与证据包三态一次发出。
+
+## [v0.18.0] - 2026-12-01
+
+MINOR 发版：**V2 晋级证据收口到契约层**（`CONTRACTS-V2-V43-EVIDENCE-PACK`）。触发事实：
+`shadow_comparison` 的载荷键与校验在 `tellurion-analytics` 与 `tellurion-orchestration`
+**各有一份**（跨 module 无法共享 internal 类型），`oos` 的窗口参数判定同样只在 orch；
+任何一边改口径另一边不会红 —— 这正是 ADR 0007 否决「core 自建读取面」时记下的
+「两套真相」代价，必须在证据包端点上收口。
+
+新增包 `evidence/`（21 个导出符号，导出面 **588 → 609**；`docs/api-surface.txt` **+21 行**，
+无既有行变更；canonical hash 与黄金向量零改动）：
+
+- `ShadowComparisonPayload` + `Validate(runID)`：影子对照结论的 10 个键，把
+  「`report_ref` 必须 `scheme://`」「`report_hash` 必填」「`complete` 必须 true」
+  「`metrics_total > 0` 且 `metrics_failed ∈ [0, total]」「`basis` 二值」从 orch 的
+  map 校验**逐条搬入**（语义零改动，只换承载类型）；
+- `OOSPayload` + `Validate(runID)`：样本外结论的 10 个键，**五个窗口参数
+  （`windows` / `isolation_gap_days` / `train_days` / `test_days` / `step_days`）必须 > 0**，
+  `completed=true / passed=false` 是合格的**失败**证据；
+- `Status` / `StatusPresent` / `StatusAbsent` / `StatusUnavailable` + `PackItem` + `Pack`：
+  证据包读面的**三态**逐类形状。`Pack.Validate` 拒空 items（**空数组不能表示「没有」**）、
+  拒同类重复、拒状态与字段互斥被破坏（`absent` / `unavailable` 不得带 ref/hash，
+  `present` 不得带 reason）。
+
+守卫登记（不改判据，只扩覆盖面）：`wireRoots` 增 4 个根类型（传递闭包覆盖两个载荷与
+包/项）；`libraryPackages` 增 `../evidence`；`requiredScalarFields` 增两组必填数值
+（`ShadowComparisonPayload` 两个条数、`OOSPayload` 五个窗口参数），清单外新增数值字段仍然默认红。
+
+判据：`go test ./evidence`（逐字段拒绝 + 三态互斥 + 空包/重复类/词表外）+ `go test
+./conformance -run TestWire`（tag 与高频字段登记）+ 四道护栏全绿；`tellurion-orchestration`
+的 `validate*` 与 `tellurion-analytics` 的构造器改为引用本包（同批，各自仓内 commit）。
 
 ## [v0.17.0] - 2026-12-01
 

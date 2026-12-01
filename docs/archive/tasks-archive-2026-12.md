@@ -7,6 +7,7 @@
 
 | ID | 标题 | 收口日期 | commit | 证据 |
 |---|---|---|---|---|
+| `CONTRACTS-V2-V43-EVIDENCE-PACK` | V2 晋级证据的两类载荷 + 证据包三态（新增 `evidence/` 包，随 MINOR `v0.18.0`） | 2026-12-01 | 本条施工 commit + 台账 commit | 本文件同节「判据」「下游」 |
 | `CONTRACTS-REQ-02 / AD-1…AD-11 裁决` | 「没填 ≠ 填了零」逐条落地（17 字段改三态 + AD-10 fail-closed，随 MINOR `v0.17.0`） | 2026-12-01 | 本条施工 commit + 台账 commit | 本文件同节「判据」「破坏验证」「下游」 |
 | `CONTRACTS-REQ-02` | 「可缺失」数值/时间字段不得用值类型 + 登记式守卫（随 MINOR `v0.16.0`） | 2026-12-01 | `637e86b` + 台账 commit | 本文件同节「判据」「破坏验证」 |
 | `CONTRACTS-REQ-01` | wire 结构体显式 json tag + 守卫（随 MINOR `v0.15.0`） | 2026-12-01 | `b69a08d` + 台账 commit | 本文件同节「判据」「破坏验证」 |
@@ -14,6 +15,24 @@
 | `VR-29` | v0.13.0 契约缺口补丁（熔断阈值 / 名单 hash 下沉 / 切窗参数 tag） | 2026-12-01 | `9b9f687` / `ea01b65` / `ec5b37d` + 发版账 commit | 本文件同节「施工记录」 |
 
 ---
+
+## ✅ CONTRACTS-V2-V43-EVIDENCE-PACK ｜ V2 晋级证据的两类载荷 + 证据包三态（随 MINOR `v0.18.0`）
+
+- **背景与依据**：`tellurion-orchestration:docs/adr/0007-evidence-assembly-ownership.md`
+  （用户裁决 B：证据组装归 orchestration，core 只消费）。该 ADR 把「analytics 与 orch 各定义
+  一份载荷」列为 B2 的**前置检查** —— 不收口就等于把两套口径搬进一个端点。
+- **落点**：`evidence/payload.go`（`ShadowComparisonPayload` / `OOSPayload` + `Validate(runID)`）、
+  `evidence/pack.go`（`Status` / `Class` / `PackItem` / `Pack` + `Validate`）、
+  `conformance/wire_tags_test.go`（4 个 wire 根 + 包审计）、
+  `conformance/wire_presence_test.go`（7 个必填数值字段）、`docs/API.md` §4、`docs/api-surface.txt`。
+- **判据**：`go test ./evidence`（逐字段拒绝 + 三态互斥 + 空包/重复类/词表外）与
+  `go test ./conformance -run TestWire` 绿；四道护栏绿；导出面 588 → 609、
+  `api-surface.txt` +21 行、canonical hash 与既有向量零改动。
+- **下游**：`tellurion-orchestration`（入账校验 + 证据包读面）与 `tellurion-analytics`
+  （`BuildComparisonEvidence` 返回本包类型）同批切 `v0.18.0`；core 归 B3。
+- **代价（如实登记）**：`OOSPayload` today 只有 orchestration 一个使用方，按本仓「≥2 仓」
+  门槛属提前入册 —— 理由是三态读面把它的坐标经 `PackItem` 交给 core（B3），且它与
+  `shadow_comparison` 同属一份「结论证据」口径，拆开会让两份校验再次分家。
 
 ## ✅ VR-29 ｜ v0.13.0 契约缺口补丁（三笔，随 MINOR `v0.13.0` 发出）
 

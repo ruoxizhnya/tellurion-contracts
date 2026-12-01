@@ -502,6 +502,27 @@ engine/UniverseHash([]string) string
 engine/ValidateParamsWrite(int, HostRegionDeclaration) error
 engine/ValidateStrength(float64) error
 engine/ValidateTargetWeight(float64) error
+evidence/BasisInSample = "in_sample"
+evidence/BasisOutOfSample = "out_of_sample"
+evidence/Class string
+evidence/Class.Valid() bool
+evidence/ClassOOSConclusion Class
+evidence/ClassShadowComparison Class
+evidence/ClassStrategyIdentity Class
+evidence/ClassV1Elements Class
+evidence/OOSPayload struct{CandidateRunID string; ReportRef string; ReportHash string; Completed bool; Passed bool; Windows int; IsolationGapDays int; TrainDays int; TestDays int; StepDays int}
+evidence/OOSPayload.Validate(string) error
+evidence/Pack struct{RunID string; Items []PackItem}
+evidence/Pack.Validate() error
+evidence/PackItem struct{Class Class; Status Status; Ref string; Hash string; Reason string}
+evidence/PackItem.Validate() error
+evidence/ShadowComparisonPayload struct{CandidateRunID string; BaselineRunID string; BaselineRunSpecHash string; ShadowSpecHash string; ReportRef string; ReportHash string; Basis string; Complete bool; MetricsTotal int; MetricsFailed int}
+evidence/ShadowComparisonPayload.Validate(string) error
+evidence/Status string
+evidence/Status.Valid() bool
+evidence/StatusAbsent Status
+evidence/StatusPresent Status
+evidence/StatusUnavailable Status
 fees/(*AShareFees).ApplyDefaults()
 fees/AShareFees struct{CommissionRate float64; StampTaxRate float64; TransferFeeRate float64; MinCommission float64; SlippageRate float64}
 fees/AShareFees.Validate() error

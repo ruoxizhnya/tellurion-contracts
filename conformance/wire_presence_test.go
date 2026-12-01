@@ -116,6 +116,15 @@ var requiredScalarFields = map[string]scalarRule{
 	"run.ClaimView":                 {reason: "认领必有尝试次数与上限；租约到期用指针表达未租", fields: []string{"Attempts", "MaxAttempts"}},
 	"run.DataDependency":            {reason: "数据依赖必须有新鲜度阈值（0 表示不容忍陈旧）", fields: []string{"MaxStalenessSeconds"}},
 	"dataprotocol.UnifiedDataPoint": {reason: "归属时刻与落库时刻由调用方注入，必填；可见时刻已改指针", fields: []string{"TradeTime", "IngestTime"}},
+
+	"evidence.ShadowComparisonPayload": {
+		reason: "影子对照结论的条数必填：metrics_total > 0、metrics_failed ∈ [0, metrics_total]，0 条未达标是合法结论",
+		fields: []string{"MetricsTotal", "MetricsFailed"},
+	},
+	"evidence.OOSPayload": {
+		reason: "折数与四个窗口参数必填且必须 > 0（没有隔离带的样本外结论不是结论）；0 不是「未提供」，省略字段会被 Validate 拒",
+		fields: []string{"Windows", "IsolationGapDays", "TrainDays", "TestDays", "StepDays"},
+	},
 }
 
 // 历史：AD-1…AD-11 于 2026-12-01 由主任逐条裁决，原 `pendingScalarFields`（「已知待裁决」第三档）

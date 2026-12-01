@@ -33,6 +33,7 @@ import (
 	"github.com/ruoxizhnya/tellurion-contracts/domain"
 	"github.com/ruoxizhnya/tellurion-contracts/domain/market"
 	contracts "github.com/ruoxizhnya/tellurion-contracts/engine"
+	"github.com/ruoxizhnya/tellurion-contracts/evidence"
 	"github.com/ruoxizhnya/tellurion-contracts/risk"
 	"github.com/ruoxizhnya/tellurion-contracts/run"
 )
@@ -121,6 +122,14 @@ func wireRoots() []reflect.Type {
 		// dataprotocol：数据面共享形状。今天写入路径用 ToJSON（只序列化 Data），
 		// 但结构体直序列化键名是 Go 名 —— 登记为根，防止下一个人直接 Marshal。
 		reflect.TypeOf(dataprotocol.UnifiedDataPoint{}),
+
+		// evidence：V2 晋级证据（2026-12-01，`v0.18.0`）。
+		// 两类结论证据的载荷入证据账本（analytics 构造 → orch 校验入账），
+		// 证据包是 orch → core 的读面响应。
+		reflect.TypeOf(evidence.ShadowComparisonPayload{}),
+		reflect.TypeOf(evidence.OOSPayload{}),
+		reflect.TypeOf(evidence.Pack{}),
+		reflect.TypeOf(evidence.PackItem{}),
 	}
 }
 
@@ -312,6 +321,7 @@ var libraryPackages = []struct{ dir, importPath string }{
 	{"../risk", modulePath + "/risk"},
 	{"../run", modulePath + "/run"},
 	{"../dataprotocol", modulePath + "/dataprotocol"},
+	{"../evidence", modulePath + "/evidence"},
 }
 
 // auditRepoStructs 用 AST 枚举库包里所有结构体，回答「它有没有导出字段缺 tag」。
