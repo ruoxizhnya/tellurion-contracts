@@ -914,6 +914,97 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `NotAttachedTurnover` | func | stable | 构造「未接入」显式状态 |
 | `Lock` | func | stable | 锁口径：缺时间窗 / 缺标的池 / 换手未表态 ⇒ 拒绝（口径未定义 ≠ 口径相同）；成功则写入 `hash` |
 
+### `research/` — 包 `research`（V3 M0 研究协议的四对象 + refs/context + canonical/hash；2026-12-06 新建，`v0.25.0`）
+
+> **纯形状 + canonical/hash + 严格校验**：ResearchSpec / UniverseSpec / LabelSpec /
+> ResearchProtocol 的最小字段，以及 ProtocolRef / ResearchContext 坐标。WFA 计划复用
+> `domain.WalkForwardParams`，隔离带复用 `run.PurgeEmbargoSpec`，指标名与 core
+> WalkForwardReport 逐字一致；**不复制**切窗、锁档、purge/embargo、指标或证据账算法。
+>
+> **M0 诚实口径**：`registration_mode` 只允许 `retrospective_replay`，
+> `evidence_eligibility` 只允许 `research_only`，Universe 的 `pit_assertion` 只允许
+> `not_asserted`。未知字段 / 未知枚举 / 非 `v1` 版本 / `content_hash` 缺失或不符一律
+> fail-closed（严格解码 + Validate）。语义与黄金向量见 §5.12。
+
+| 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
+|---|---|---|---|
+| `DomainResearchSpecHash` | const | **frozen** | `"tellurion.research.research_spec/v1"`。改它 = 已登记 ResearchSpec hash 全部作废；要改须升 v2 |
+| `DomainUniverseSpecHash` | const | **frozen** | `"tellurion.research.universe_spec/v1"` |
+| `DomainLabelSpecHash` | const | **frozen** | `"tellurion.research.label_spec/v1"` |
+| `DomainResearchProtocolHash` | const | **frozen** | `"tellurion.research.research_protocol/v1"` |
+| `DomainProtocolRefHash` | const | **frozen** | `"tellurion.research.protocol_ref/v1"`：ProtocolRef 三元组自身身份 hash 的域标签（不写回 `content_hash`） |
+| `VersionV1` | const | **frozen** | `"v1"`：M0 唯一允许的 spec/ref/protocol 版本；空串、v2、latest 一律拒 |
+| `RegistrationMode` | type | stable | 注册方式词表（`string` 底层）；M0 只有 retrospective_replay |
+| `RegistrationRetrospectiveReplay` | const | **frozen** | `"retrospective_replay"`：事后协议化重放，**不是**事前预注册 |
+| `EvidenceEligibility` | type | stable | 证据资格词表；M0 只有 research_only |
+| `EvidenceResearchOnly` | const | **frozen** | `"research_only"`：研究证据，不具备 champion 资格 |
+| `MembershipRule` | type | stable | 票池成员规则词表；M0 只有 explicit_symbols |
+| `MembershipExplicitSymbols` | const | **frozen** | `"explicit_symbols"`：成员由显式 symbols 逐票给出；显式≠PIT 合格 |
+| `PITAssertion` | type | stable | Universe 的 PIT 自我声明词表；M0 只有 not_asserted |
+| `PITNotAsserted` | const | **frozen** | `"not_asserted"`：不得冒充历史 Universe PIT 合格；bar 读取仍走 data 的 ReadBarsAsOf |
+| `LabelType` | type | stable | 标签用途词表；M0 只有 rule_strategy_evaluation |
+| `LabelRuleStrategyEvaluation` | const | **frozen** | `"rule_strategy_evaluation"`：规则策略**评估**标签，不是训练标签 |
+| `LabelWindow` | type | stable | 标签窗口词表；M0 只有 train_test_fold |
+| `LabelWindowTrainTestFold` | const | **frozen** | `"train_test_fold"`：逐折 test 窗 |
+| `CountingRuleAttempts` | const | **frozen** | `"attempts"`：trial 预算计数规则唯一取值 —— `max_trials` 计入 attempt/提交次数（含失败与重试），不是仅 `trial_id` 去重数 |
+| `MaxDecimalPlaces` | const | **frozen** | `6`：数字标量最大小数位数；超出即拒，**不四舍五入** |
+| `MetricName` | type | stable | 评估指标名字词表；与 core WalkForwardReport 字段名逐字一致 |
+| `MetricAvgTestSharpe` | const | **frozen** | `"avg_test_sharpe"` |
+| `MetricAvgTestReturn` | const | **frozen** | `"avg_test_return"` |
+| `MetricAvgDegradation` | const | **frozen** | `"avg_degradation"` |
+| `MetricOverallPass` | const | **frozen** | `"overall_pass"`（core 的总体通过布尔） |
+| `ErrInvalidSpec` | var | stable | 形状不自洽（缺字段、日期倒序、重复 symbol、refs 不完整等） |
+| `ErrInvalidVersion` | var | stable | 版本缺失或不在 M0 冻结版本（仅 v1） |
+| `ErrInvalidEnum` | var | stable | 枚举值不在冻结词表 |
+| `ErrHashMissing` | var | stable | `content_hash` 缺失或不是 64 位小写 hex |
+| `ErrHashMismatch` | var | stable | 声称的 `content_hash` 与重算值不一致 |
+| `ErrUnknownField` | var | stable | 严格解码遇到未登记字段（`DisallowUnknownFields`） |
+| `ResearchSpec` | struct | stable | 20 字段：id / version / owner / 问题 / 经济假设 / 反例 / 资产/账户/基准 / 期限 / 容量/风险预算 / 禁止范围 / 数据/决策权 / 审批策略 / 注册方式 / 证据资格 / content_hash。`counter_hypotheses` ≥1 且 canonical 升序；`asset_scope` 保持声明顺序；`forbidden_scope` 可空但 nil 拒 |
+| `ResearchSpec.CanonicalBytes` | method | stable | 返回固定字段序、无空白的 canonical JSON 字节（不含 `content_hash`）；形状不自洽即错误 |
+| `ResearchSpec.Hash` | method | stable | 派生 `content_hash`：`lower_hex(sha256(domain_tag + "\n" + canonical))` 的纯函数；**不读**声称值 |
+| `ResearchSpec.Validate` | method | stable | 形状 + `content_hash` 比对；缺 hash / 非 hex / 不符分别归 ErrHashMissing / ErrHashMismatch |
+| `UniverseMember` | struct | stable | 逐票成员：`symbol` / `inclusion_reason` / `source_ref` / `listed_on` / `delisted_on`（`*string`，nil = 未退市，wire 出 null；空串拒；退市日不得早于上市日） |
+| `UniverseSpec` | struct | stable | 18 字段：id / version / membership_rule / 生效区间 / symbols / 七类逐票规则 / members / PIT 声明 / 注册方式 / 证据资格 / content_hash。`symbols` 升序去重，`members` 按 symbol 升序且与 symbols 一一对应；生效区间结束不得早于开始 |
+| `UniverseSpec.CanonicalBytes` | method | stable | canonical JSON 字节；symbols 与 members 按 symbol 升序，七类规则保持声明顺序 |
+| `UniverseSpec.Hash` | method | stable | 派生 64 位小写 hex；不读声称值 |
+| `UniverseSpec.Validate` | method | stable | 形状 + hash 比对；缺 listing/来源/原因、成员集合不一致、版本非 v1、未知枚举均拒 |
+| `LabelSpec` | struct | stable | 20 字段：id / version / label_type / return_definition_ref（core 现有指标口径 ID，如 `ashare-metric-v1`）/ metric_caliber_ref / primary_metrics / benchmark_ref（`*string`，nil = 无基准，非 null 必须版本化）/ 预测/持有期 / signal_time / execution_time（**复用 `engine.FillTiming`**：`same_close` / `next_open`）/ label_window / 五类策略 / 注册方式 / 证据资格 / content_hash。primary_metrics 至少 1 且 canonical 升序 |
+| `LabelSpec.CanonicalBytes` | method | stable | canonical JSON 字节；primary_metrics 升序、benchmark_ref nil 出 null |
+| `LabelSpec.Hash` | method | stable | 派生 64 位小写 hex；不读声称值 |
+| `LabelSpec.Validate` | method | stable | 形状 + hash 比对；未知指标 / 未版本化 ref / 空 benchmark 指针均拒 |
+| `BaseRunSpec` | struct | stable | 重放冻结输入：`strategy` / `strategy_params`（`map[string]Scalar`，键升序）/ start_date / end_date / initial_capital（>0）/ commission_rate / slippage_rate（≥0）/ fill_timing（复用 `engine.FillTiming`）/ seed（0 合法）；数字均 ≤6 位小数 |
+| `WFAPlan` | struct | stable | 协议冻结的四项正整数切窗参数（`train_days` / `test_days` / `step_days` / `min_train_days`），**不是 `domain.WalkForwardParams` 的 `*int` 请求形态**；不得让 core 用默认补齐 |
+| `TrialBudget` | struct | stable | `max_trials`（>0）+ `counting_rule`（固定 `attempts`）。计数执行（超预算 409）归 orchestration |
+| `SnapshotRef` | struct | stable | 数据集坐标：`dataset_identity`（非空）+ `data_version`（`*string`，nil = 未提供，出 `null`）+ `source`（非空）。**不是快照 hash**：逐窗实际快照 hash 由 run provenance / OOS 证据记录，协议不伪造单一逐窗 hash |
+| `Scalar` | struct | stable | 冻结标量值：字符串 / 十进制数字 / 布尔。数字 ≤6 位小数、去尾 0、无前导 0、无 `+`/`-0`/科学计数法；零值非法。JSON 解码拒绝 `null` / 数组 / 对象 |
+| `Scalar.Kind` | method | stable | 返回 `string` / `number` / `bool`；零值返回空串 |
+| `Scalar.Text` | method | stable | 返回规范化文本（字符串原文、数字定点文本、布尔 `true`/`false`） |
+| `Scalar.Valid` | method | stable | 标量自洽校验；零值 / 空串 / 越界数字 ⇒ `ErrInvalidSpec` |
+| `Scalar.MarshalJSON` | method | stable | 输出标量本体（字符串带引号、数字/布尔裸写） |
+| `Scalar.UnmarshalJSON` | method | stable | 只接受字符串 / 数字 / 布尔；`null` / 数组 / 对象 / 越界精度 ⇒ `ErrInvalidSpec` |
+| `NewStringScalar` | func | stable | 构造字符串标量；空串拒 |
+| `NewNumberScalar` | func | stable | 构造十进制数字标量；NaN/Inf/超 6 位小数拒 |
+| `NewBoolScalar` | func | stable | 构造布尔标量 |
+| `SnapshotRef.Validate` | method | stable | hash 与来源缺一即拒 |
+| `SpecRef` | struct | stable | 三元组 `{id, version, content_hash}`：owner 仓读回与 hash 比对归各 owner；本包只校验形状 |
+| `SpecRef.Validate` | method | stable | id 形状 / version 仅 v1 / content_hash 64 位小写 hex |
+| `ProtocolRef` | struct | stable | 协议坐标 `{protocol_id, version, content_hash}`；`content_hash` 指向协议，不承载结论/订单/审批 |
+| `ProtocolRef.Validate` | method | stable | 三元组形状校验（不解析目标协议） |
+| `ProtocolRef.CanonicalBytes` | method | stable | 三元组 canonical JSON 字节 |
+| `ProtocolRef.Hash` | method | stable | 三元组自身身份 hash（域标签 `DomainProtocolRefHash`），不写回 `content_hash` |
+| `ResearchContext` | struct | stable | `protocol_ref` / `trial_id`（32 位小写 hex）/ 注册方式 / 证据资格；写入 agent experiment params，只作坐标 |
+| `ResearchContext.Validate` | method | stable | 坐标形状 + M0 词表 |
+| `ResearchProtocol` | struct | stable | 24 字段：id / version / 三个 SpecRef / snapshot_ref（数据集坐标）/ baseline_ref（可空、版本化外部引用）/ base_run_spec / wfa_plan（`WFAPlan`，四参数必须显式正整数）/ purge_embargo（复用 `run.PurgeEmbargoSpec`，合计 ≥1）/ parameter_space（`map[string]Scalar`，键升序）/ trial_budget / 主指标 / 次指标（升序、与主指标互斥）/ 风险约束 / 成本模型 ref / 执行假设 / random_seeds（升序）/ stopping_rules（≥1，保持声明顺序）/ 三态规则 / 注册方式 / 证据资格 / frozen_at（RFC3339 UTC 秒级 `Z`，**不参与 hash**）/ content_hash |
+| `ResearchProtocol.CanonicalBytes` | method | stable | canonical JSON 字节；升序字段排序、参数空间按 key 排序；**不含 `content_hash` 与 `frozen_at`** |
+| `ResearchProtocol.Hash` | method | stable | 派生 64 位小写 hex；不读声称值 |
+| `ResearchProtocol.Validate` | method | stable | 形状 + hash 比对；缺 WFA 参数、零隔离带、nil 数组、主次指标重复、非 UTC 时间均拒 |
+| `ParseResearchSpec` | func | stable | 严格解码：`DisallowUnknownFields` + 尾部内容检查 + `Validate`（含 hash 比对） |
+| `ParseUniverseSpec` | func | stable | 同上 |
+| `ParseLabelSpec` | func | stable | 同上 |
+| `ParseResearchProtocol` | func | stable | 同上 |
+| `ParseProtocolRef` | func | stable | 严格解码 + 三元组形状校验 |
+| `ParseResearchContext` | func | stable | 严格解码 + 坐标形状校验 |
+
 <!-- surface:end -->
 
 ---
@@ -1173,6 +1264,105 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 > canonical hash / 既有黄金向量：`engine.NewCanonical` 逐字段手写字节、`risk.Snapshot.Hash` 哈希原始
 > `Params` JSON —— 类型改成指针不改变这两处编码，`14ecab86…` / `873523e7…` / `63d60b0f…` 零改动。
 > 唯一的黄金向量变更是 `engine` run_spec 存量请求（少 `,"risk_free_rate":0`），见 `v0.17.0` CHANGELOG。
+
+---
+
+### 5.12 研究协议面（`research/`，V3 M0-01——✅ 2026-12-06 新建，`v0.25.0`）
+
+> 设计事实源：`tellurion-docs:docs/design/v3-0-m0-implementation-design.md` §2–§3 / §9.1。
+> 本仓只落**四对象 + refs/context 的形状、冻结词表、严格 Validate 与 canonical/hash**；
+> 存储、API、trial 计数、三态结论映射归 orchestration / data / analytics / agent。
+> **零 I/O、零时钟、零存储**（ADR-0004）。
+
+**canonical 与 hash（逐字节冻结）**
+
+```text
+content_hash = lower_hex(sha256(domain_tag + "\n" + canonical_bytes))
+```
+
+| 对象 | 域标签 | 黄金 canonical 长度 / hash |
+|---|---|---|
+| `ResearchSpec` | `tellurion.research.research_spec/v1` | `4a420e86…d57`（见 `research/golden_test.go`） |
+| `UniverseSpec` | `tellurion.research.universe_spec/v1` | `641b4995…81b` |
+| `LabelSpec` | `tellurion.research.label_spec/v1` | `1ff3d5c9…922` |
+| `ResearchProtocol` | `tellurion.research.research_protocol/v1` | `9b45df22…4ee` |
+| `ProtocolRef` | `tellurion.research.protocol_ref/v1` | `01e0767e…ce1`（三元组自身身份，不写回 `content_hash`） |
+
+**hash 排除字段**：`content_hash` 自身与 `frozen_at`（服务端创建时刻）**不进入
+canonical_bytes**；客户端按同一排除规则计算，服务端重算并比对。`created_at` 属 owner
+仓存储列，不在契约对象里。
+
+canonical 规则：UTF-8、无 BOM、无空白；对象字段按结构体声明顺序；字符串标准 JSON 转义、
+不做 HTML 转义；数字只允许整数/十进制定点（禁科学计数法、NaN、Inf），**最多 6 位小数**
+（超出即拒、不四舍五入），去掉末尾 0 / 前导 0，不允许 `+` 与 `-0`（`0.00030` 与 `0.0003`
+归一成同一字节）；日期 `YYYY-MM-DD`、时间戳 RFC3339 UTC **秒级、`Z` 结尾**（不带小数秒）；
+可空字段统一写 `null`，不省略键；空数组写 `[]`。
+
+**引用分型（不能互相顶替）**
+
+| 角色 | 字段 | 规则 |
+|---|---|---|
+| 对象引用 | `research_ref` / `universe_ref` / `label_ref` / `protocol_ref` | `{id, version, content_hash}` 三元组，缺一即拒，必须能在 owner 仓读回 |
+| 版本化外部引用 | `snapshot_ref` / `return_definition_ref` / `metric_caliber_ref` / `cost_model_ref` | 非空、带命名空间/版本（`.../v1` 或 core 现有 ID 如 `ashare-metric-v1`）；不按对象读回 |
+| 可空外部引用 | `baseline_ref` / `benchmark_ref` | `null` = 无基线 / 无基准；非 null 按版本化外部引用校验；空串拒 |
+| 来源引用 | `members.source_ref` | 非空 URI/文本，不参与对象身份 |
+
+**数组排序逐字段定义**
+
+| 升序（canonical 排序，输入顺序不影响 hash） | 保持声明顺序（换序 = 内容变 = hash 变） |
+|---|---|
+| `ResearchSpec.counter_hypotheses` / `forbidden_scope` | `ResearchSpec.asset_scope` |
+| `UniverseSpec.symbols`（同时去重）/ `members`（按 symbol） | `ResearchProtocol.stopping_rules` |
+| `LabelSpec.primary_metrics` | 其余未列出的对象数组 |
+| `ResearchProtocol.secondary_metrics` / `random_seeds` / `strategy_params` 与 `parameter_space` 键 | |
+
+**必填 / 可空语义**
+
+- 必填数组用 nil 与 `[]` 区分：nil = 未提供 ⇒ 拒；`[]` = 显式空集合（仅
+  `forbidden_scope` / `secondary_metrics` / `random_seeds` / `parameter_space` 允许空）。
+- 可空字符串用 `*string`：nil = 未提供，wire 出 `null`；空串不是「没有」⇒ 拒。
+  M0 的 `benchmark_ref` / `baseline_ref` / `delisted_on` / `snapshot_ref.data_version`
+  都按这条执行。
+- `UniverseSpec.symbols` 与 `members` 必须同一集合、逐票一一对应；`members` 的
+  `listed_on` 必填、`delisted_on` 不得早于 `listed_on`。
+- `ResearchProtocol.wfa_plan` 是 `WFAPlan`，四个参数在协议里**必须全部显式正整数**
+  （不是 `domain.WalkForwardParams` 的 `*int` 请求形态），不得让 core 用默认补齐；
+  `purge_embargo` 复用 `run.PurgeEmbargoSpec`，合计 `< 1` 拒。
+- `trial_budget.counting_rule` 固定 `attempts`：`max_trials` 计入 attempt/提交次数
+  （含失败与重试），不是仅 `trial_id` 去重数。
+- `parameter_space` / `strategy_params` 的值是 `Scalar`（字符串 / 数字 / 布尔），
+  数字执行 §3.2.4 的小数纪律。
+- `base_run_spec.fill_timing` 复用 `engine.FillTiming`（`next_open` / `same_close`）；
+  `LabelSpec.signal_time` / `execution_time` **同样复用**该词表，不新增 `close` 等未登记值。
+
+**严格解码与破坏判据**
+
+`Parse*` 一律：`DisallowUnknownFields` → 尾部内容检查 → `Validate`（含 hash 重算比对）。
+未知字段 → `ErrUnknownField`；未知枚举 → `ErrInvalidEnum`；非 v1 → `ErrInvalidVersion`；
+`content_hash` 缺失/非 hex → `ErrHashMissing`；内容改动但保留旧 hash → `ErrHashMismatch`。
+四条破坏验证（已随 `v0.25.0` 实测）：
+
+1. 协议字节改动但不换 hash ⇒ `Parse*` / `Validate` 报 `ErrHashMismatch`；
+2. 数组换序：升序字段同 hash，声明顺序字段不同 hash；
+3. 非 UTC `frozen_at` / 未知枚举 / 非 v1 版本 ⇒ 拒；
+4. 删掉 `content_hash` 或写成空串 ⇒ `ErrHashMissing`。
+
+**明确不做**：标签生成、训练/验证切分、purge/embargo 计算、切窗/锁档、指标计算、
+trial 计数、第二证据账、存储与 HTTP API。core 的 `overall_pass` 与指标原样消费，
+不得在契约层重算。
+
+**边界（归别的仓，不随本包下沉）**：
+
+- `parent_job_id` 与 `attempt` 只出现在 orchestration 的 `run.research_trials` 行
+  （replay 时才产生）；协议对象**不含** `parent_job_id`，也不承载 trial 计数。
+- `overall_pass` 取 core `POST /api/walkforward/metrics`（或同一次
+  `POST /api/walkforward` 响应的等价值）；**逐折成交数**取 `POST /api/walkforward`
+  逐窗 `test_result.total_trades`（或子 run 结果）——both 由 orchestration 读取，
+  契约只认指标名，不重算、不推导。
+- 三态结论（`passed` / `failed` / `inconclusive` / `environment_failed` /
+  `uncovered`）与「`environment_failed` 优先于 `inconclusive`」的映射归
+  orchestration；`unavailable`（账本可达但单条证据残缺）vs 连接失败
+  （`environment_failed`）的边界同样在消费侧，契约层不建第二证据账。
 
 ---
 

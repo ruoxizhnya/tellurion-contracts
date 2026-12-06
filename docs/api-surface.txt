@@ -537,6 +537,82 @@ fees/DefaultTransferFeeRate = 0.00001
 fees/FixedSlippageRate = 0.001
 fees/StampTaxCutDate = time.Date(2023, 8, 28, 0, 0, 0, 0, time.UTC)
 fees/StampTaxRateFor(time.Time, float64, float64) float64
+research/(*Scalar).UnmarshalJSON([]byte) error
+research/BaseRunSpec struct{Strategy string; StrategyParams map[string]Scalar; StartDate string; EndDate string; InitialCapital float64; CommissionRate float64; SlippageRate float64; FillTiming contracts.FillTiming; Seed int64}
+research/CountingRuleAttempts = "attempts"
+research/DomainLabelSpecHash = "tellurion.research.label_spec/v1"
+research/DomainProtocolRefHash = "tellurion.research.protocol_ref/v1"
+research/DomainResearchProtocolHash = "tellurion.research.research_protocol/v1"
+research/DomainResearchSpecHash = "tellurion.research.research_spec/v1"
+research/DomainUniverseSpecHash = "tellurion.research.universe_spec/v1"
+research/ErrHashMismatch = errors.New("research content_hash does not match canonical content")
+research/ErrHashMissing = errors.New("research content_hash is missing")
+research/ErrInvalidEnum = errors.New("research enum is not in the frozen vocabulary")
+research/ErrInvalidSpec = errors.New("research spec is invalid")
+research/ErrInvalidVersion = errors.New("research version is not supported")
+research/ErrUnknownField = errors.New("research payload is not strictly decodable")
+research/EvidenceEligibility string
+research/EvidenceResearchOnly EvidenceEligibility
+research/LabelRuleStrategyEvaluation LabelType
+research/LabelSpec struct{LabelID string; Version string; LabelType LabelType; ReturnDefinitionRef string; MetricCaliberRef string; PrimaryMetrics []string; BenchmarkRef *string; PredictionHorizonDays int; HoldingHorizonDays int; SignalTime contracts.FillTiming; ExecutionTime contracts.FillTiming; LabelWindow LabelWindow; SuspensionPolicy string; DelistingPolicy string; TradabilityPolicy string; CostTreatment string; OverlapPolicy string; RegistrationMode RegistrationMode; EvidenceEligibility EvidenceEligibility; ContentHash string}
+research/LabelSpec.CanonicalBytes() ([]byte, error)
+research/LabelSpec.Hash() (string, error)
+research/LabelSpec.Validate() error
+research/LabelType string
+research/LabelWindow string
+research/LabelWindowTrainTestFold LabelWindow
+research/MaxDecimalPlaces = 6
+research/MembershipExplicitSymbols MembershipRule
+research/MembershipRule string
+research/MetricAvgDegradation MetricName
+research/MetricAvgTestReturn MetricName
+research/MetricAvgTestSharpe MetricName
+research/MetricName string
+research/MetricOverallPass MetricName
+research/NewBoolScalar(bool) Scalar
+research/NewNumberScalar(float64) (Scalar, error)
+research/NewStringScalar(string) (Scalar, error)
+research/PITAssertion string
+research/PITNotAsserted PITAssertion
+research/ParseLabelSpec([]byte) (LabelSpec, error)
+research/ParseProtocolRef([]byte) (ProtocolRef, error)
+research/ParseResearchContext([]byte) (ResearchContext, error)
+research/ParseResearchProtocol([]byte) (ResearchProtocol, error)
+research/ParseResearchSpec([]byte) (ResearchSpec, error)
+research/ParseUniverseSpec([]byte) (UniverseSpec, error)
+research/ProtocolRef struct{ProtocolID string; Version string; ContentHash string}
+research/ProtocolRef.CanonicalBytes() ([]byte, error)
+research/ProtocolRef.Hash() (string, error)
+research/ProtocolRef.Validate() error
+research/RegistrationMode string
+research/RegistrationRetrospectiveReplay RegistrationMode
+research/ResearchContext struct{ProtocolRef ProtocolRef; TrialID string; RegistrationMode RegistrationMode; EvidenceEligibility EvidenceEligibility}
+research/ResearchContext.Validate() error
+research/ResearchProtocol struct{ProtocolID string; Version string; ResearchRef SpecRef; UniverseRef SpecRef; LabelRef SpecRef; SnapshotRef SnapshotRef; BaselineRef *string; BaseRunSpec BaseRunSpec; WFAPlan WFAPlan; PurgeEmbargo run.PurgeEmbargoSpec; ParameterSpace map[string]Scalar; TrialBudget TrialBudget; PrimaryMetric string; SecondaryMetrics []string; RiskConstraints string; CostModelRef string; ExecutionAssumptions string; RandomSeeds []int64; StoppingRules []string; PassFailInconclusiveRules string; RegistrationMode RegistrationMode; EvidenceEligibility EvidenceEligibility; FrozenAt string; ContentHash string}
+research/ResearchProtocol.CanonicalBytes() ([]byte, error)
+research/ResearchProtocol.Hash() (string, error)
+research/ResearchProtocol.Validate() error
+research/ResearchSpec struct{ResearchID string; Version string; Owner string; InvestmentQuestion string; EconomicHypothesis string; CounterHypotheses []string; AssetScope []string; AccountScope string; Benchmark string; PredictionHorizonDays int; HoldingHorizonDays int; CapacityBudget float64; RiskBudget float64; ForbiddenScope []string; DataRights string; DecisionRights string; ApprovalPolicy string; RegistrationMode RegistrationMode; EvidenceEligibility EvidenceEligibility; ContentHash string}
+research/ResearchSpec.CanonicalBytes() ([]byte, error)
+research/ResearchSpec.Hash() (string, error)
+research/ResearchSpec.Validate() error
+research/Scalar struct{kind scalarKind; text string}
+research/Scalar.Kind() string
+research/Scalar.MarshalJSON() ([]byte, error)
+research/Scalar.Text() string
+research/Scalar.Valid() error
+research/SnapshotRef struct{DatasetIdentity string; DataVersion *string; Source string}
+research/SnapshotRef.Validate() error
+research/SpecRef struct{ID string; Version string; ContentHash string}
+research/SpecRef.Validate() error
+research/TrialBudget struct{MaxTrials int; CountingRule string}
+research/UniverseMember struct{Symbol string; InclusionReason string; SourceRef string; ListedOn string; DelistedOn *string}
+research/UniverseSpec struct{UniverseID string; Version string; MembershipRule MembershipRule; EffectiveStart string; EffectiveEnd string; Symbols []string; ListingAgeRule string; SuspensionRule string; STRule string; LiquidityRule string; PriceRule string; DelistingRule string; CorporateActionRule string; Members []UniverseMember; PITAssertion PITAssertion; RegistrationMode RegistrationMode; EvidenceEligibility EvidenceEligibility; ContentHash string}
+research/UniverseSpec.CanonicalBytes() ([]byte, error)
+research/UniverseSpec.Hash() (string, error)
+research/UniverseSpec.Validate() error
+research/VersionV1 = "v1"
+research/WFAPlan struct{TrainDays int; TestDays int; StepDays int; MinTrainDays int}
 risk/BlacklistEntry struct{Symbol string; Reason string; Source string; AnnounceTime time.Time; EffectiveFrom time.Time; ExpiresAt time.Time; Severity string; Reviewer string; Status string}
 risk/BlacklistList struct{ListID string; Entries []BlacklistEntry}
 risk/BlacklistList.Hash() (string, error)

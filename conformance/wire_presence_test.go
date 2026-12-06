@@ -135,6 +135,27 @@ var requiredScalarFields = map[string]scalarRule{
 		reason: "折数与四个窗口参数必填且必须 > 0（没有隔离带的样本外结论不是结论）；0 不是「未提供」，省略字段会被 Validate 拒",
 		fields: []string{"Windows", "IsolationGapDays", "TrainDays", "TestDays", "StepDays"},
 	},
+
+	"research.ResearchSpec": {
+		reason: "M0 研究课题必填：预测/持有期必须 > 0；容量与风险预算必填且 0 是合法值（显式零预算 ≠ 未提供）",
+		fields: []string{"PredictionHorizonDays", "HoldingHorizonDays", "CapacityBudget", "RiskBudget"},
+	},
+	"research.LabelSpec": {
+		reason: "标签口径必填：预测/持有期必须 > 0（与协议预注册口径一致）",
+		fields: []string{"PredictionHorizonDays", "HoldingHorizonDays"},
+	},
+	"research.BaseRunSpec": {
+		reason: "重放输入必填：本金有限且 > 0；佣金/滑点非负有限（0 表示该侧免费）；seed 必填且 0 是合法随机源",
+		fields: []string{"InitialCapital", "CommissionRate", "SlippageRate", "Seed"},
+	},
+	"research.WFAPlan": {
+		reason: "协议冻结的四个切窗参数全部必填正整数（不得让 core 用默认 250/60/60 补齐）；0 不是「未提供」",
+		fields: []string{"TrainDays", "TestDays", "StepDays", "MinTrainDays"},
+	},
+	"research.TrialBudget": {
+		reason: "trial 预算必填且必须 > 0；0 不是「不限制」而是「不允许任何 trial」",
+		fields: []string{"MaxTrials"},
+	},
 }
 
 // 历史：AD-1…AD-11 于 2026-12-01 由主任逐条裁决，原 `pendingScalarFields`（「已知待裁决」第三档）

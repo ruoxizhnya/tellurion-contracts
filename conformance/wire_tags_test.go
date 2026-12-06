@@ -34,6 +34,7 @@ import (
 	"github.com/ruoxizhnya/tellurion-contracts/domain/market"
 	contracts "github.com/ruoxizhnya/tellurion-contracts/engine"
 	"github.com/ruoxizhnya/tellurion-contracts/evidence"
+	"github.com/ruoxizhnya/tellurion-contracts/research"
 	"github.com/ruoxizhnya/tellurion-contracts/risk"
 	"github.com/ruoxizhnya/tellurion-contracts/run"
 )
@@ -134,6 +135,16 @@ func wireRoots() []reflect.Type {
 		reflect.TypeOf(evidence.OOSPayload{}),
 		reflect.TypeOf(evidence.Pack{}),
 		reflect.TypeOf(evidence.PackItem{}),
+
+		// research：V3 M0 研究协议（2026-12-06，`v0.25.0`）。
+		// 四对象 + refs/context 都是跨仓 wire 面（orchestration / data / analytics / agent），
+		// 闭包带出 UniverseMember / BaseRunSpec / TrialBudget / SnapshotRef / SpecRef。
+		reflect.TypeOf(research.ResearchSpec{}),
+		reflect.TypeOf(research.UniverseSpec{}),
+		reflect.TypeOf(research.LabelSpec{}),
+		reflect.TypeOf(research.ResearchProtocol{}),
+		reflect.TypeOf(research.ProtocolRef{}),
+		reflect.TypeOf(research.ResearchContext{}),
 	}
 }
 
@@ -326,6 +337,7 @@ var libraryPackages = []struct{ dir, importPath string }{
 	{"../run", modulePath + "/run"},
 	{"../dataprotocol", modulePath + "/dataprotocol"},
 	{"../evidence", modulePath + "/evidence"},
+	{"../research", modulePath + "/research"},
 }
 
 // auditRepoStructs 用 AST 枚举库包里所有结构体，回答「它有没有导出字段缺 tag」。

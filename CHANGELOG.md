@@ -7,7 +7,107 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.24.0` 已把测试窗锁的签发 / 复判载荷收进 `run` 包（`run/windowlock.go`）。
+无未发版改动：`v0.25.0` 已把 V3 M0-01 的研究协议四对象收进新 `research/` 包。
+
+## [v0.25.0] - 2026-12-06
+
+> **状态：已发版**。`main` 与 annotated tag `v0.25.0` 已推送到 origin；下游可
+> `go get github.com/ruoxizhnya/tellurion-contracts/research@v0.25.0`。
+
+MINOR 变更（纯加法，**无破坏性变更**）：**V3 M0-01 研究协议下沉到新 `research/` 包**。
+触发事实：研究协议的四个对象至少被 orchestration（协议主账 / replay）、data
+（UniverseSpec owner）、analytics（LabelSpec owner）、agent（ResearchContext 写进
+experiment params）共享；任何一仓私有一份就是两套 canonical/hash，同一条协议在两个仓
+会算出两个 hex —— 冻结与复判同时失去意义。
+
+**本版只收形状 / 词表 / 严格校验 / canonical 与 hash**：不建存储、不做 refs 解析、
+不切窗、不锁档、不算 purge/embargo、不复制 core 指标、不做 trial attempt 计数、不建
+第二证据账。`purge_embargo` 复用 `run.PurgeEmbargoSpec` 的形状与语义，
+`base_run_spec.fill_timing` 与 `LabelSpec.signal_time` / `execution_time` 复用
+`engine.FillTiming`；WFA 计划是协议自有的四项正整数 `WFAPlan`（不是
+`domain.WalkForwardParams` 的 `*int` 请求形态）。M0 只允许
+`registration_mode=retrospective_replay` + `evidence_eligibility=research_only`，
+Universe 只允许 `pit_assertion=not_asserted`。
+
+### 新增
+
+- 新包 `research`（76 个导出符号，导出面 **630 → 706**；`api-surface.txt` +76 行）：
+  - `ResearchSpec`（20 字段）+ `Validate` / `CanonicalBytes` / `Hash`；
+  - `UniverseSpec` + `UniverseMember`（逐票原因 / 来源 / 上市退市窗口）+ 同名三方法；
+  - `LabelSpec`（评估标签口径；`rule_strategy_evaluation` + `train_test_fold`）
+    + 同名三方法；
+  - `ResearchProtocol`（24 字段；三个 SpecRef + snapshot_ref + base_run_spec +
+    `WFAPlan` + purge_embargo + 参数空间 / 预算 / 主次指标 / seeds / stopping rules）
+    + 同名三方法；
+  - `BaseRunSpec` / `TrialBudget` / `SnapshotRef` / `SpecRef`；
+  - `Scalar`（字符串 / 十进制数字 / 布尔标量）+ `Kind` / `Text` / `Valid` /
+    `MarshalJSON` / `UnmarshalJSON` + `NewStringScalar` / `NewNumberScalar` /
+    `NewBoolScalar` + `MaxDecimalPlaces`；
+  - `ProtocolRef`（协议坐标；自身身份 `Hash` 用 `DomainProtocolRefHash`）与
+    `ResearchContext`（agent experiment params 坐标）；
+  - 冻结词表：`VersionV1` / `RegistrationMode` / `EvidenceEligibility` /
+    `MembershipRule` / `PITAssertion` / `LabelType` / `LabelWindow` / `MetricName`
+    / `CountingRuleAttempts` 及其取值；
+  - 严格解码 `ParseResearchSpec` / `ParseUniverseSpec` / `ParseLabelSpec` /
+    `ParseResearchProtocol` / `ParseProtocolRef` / `ParseResearchContext`
+    （`DisallowUnknownFields` + 尾部内容检查 + `Validate`）；
+  - 6 个哨兵：`ErrInvalidSpec` / `ErrInvalidVersion` / `ErrInvalidEnum` /
+    `ErrHashMissing` / `ErrHashMismatch` / `ErrUnknownField`。
+
+### canonical / hash（frozen）
+
+```text
+content_hash = lower_hex(sha256(domain_tag + "\n" + canonical_bytes))
+```
+
+五条域标签：`tellurion.research.research_spec/v1`、
+`…universe_spec/v1`、`…label_spec/v1`、`…research_protocol/v1`、
+`…protocol_ref/v1`。canonical 是固定字段序、无空白 JSON；**排除** `content_hash`
+自身与 `frozen_at`；数字只允许十进制定点、**最多 6 位小数**（超出即拒、不四舍五入），
+去尾 0 / 前导 0，禁 `+` / `-0` / 科学计数法（`0.00030` 与 `0.0003` 归一）；日期
+`YYYY-MM-DD`、时间戳 RFC3339 UTC **秒级 `Z`**；可空字段统一写 `null`。数组排序逐字段：
+`counter_hypotheses` / `forbidden_scope` / `symbols` / `members`（按 symbol）/
+`primary_metrics` / `secondary_metrics` / `random_seeds` / `strategy_params` 与
+`parameter_space` 键升序；`asset_scope` / `stopping_rules` 保持声明顺序。
+黄金向量（canonical bytes + hash）钉在 `research/golden_test.go`：`4a420e86…` /
+`641b4995…` / `1ff3d5c9…` / `9b45df22…` / `01e0767e…`。
+
+### 引用分型
+
+- 对象引用 `research_ref` / `universe_ref` / `label_ref` / `protocol_ref`：
+  `{id, version, content_hash}` 三元组，缺一即拒；owner 仓读回与 hash 比对归各 owner。
+- 版本化外部引用 `snapshot_ref` / `return_definition_ref` / `metric_caliber_ref` /
+  `cost_model_ref`：非空、带命名空间/版本（`.../v1` 或 core 现有 ID
+  `ashare-metric-v1`），不按对象读回。
+- 可空外部引用 `baseline_ref` / `benchmark_ref`：`null` = 无基线 / 无基准，空串拒。
+- 来源引用 `members.source_ref`：非空 URI/文本，不参与对象身份。
+- `SnapshotRef` 是「数据集身份 + 可选 `data_version` + 来源」，**不是单一快照 hash**：
+  逐窗实际快照 hash 由 run provenance / OOS 证据记录。
+
+### 兼容性
+
+- **纯加法**：既有 630 个导出符号、既有 canonical/hash 向量与 broker wire 零改动。
+- `research/` 包零 I/O、零时钟、零存储；只 import stdlib + `engine` / `run`。
+- `conformance` 的 wire 闭包新增 6 个根（四对象 + ProtocolRef + ResearchContext），
+  `requiredScalarFields` 新增五组必填登记（研究 spec 期限/预算、标签期限、
+  base_run_spec 本金/成本/seed、WFA 四项、trial 预算）；
+  `check_contract_shape` 的契约根由 8 条扩到 9 条。
+- 本仓不 import 数据库/驱动；`go.mod` 无新增依赖。
+
+### 发布顺序（不得反向）
+
+1. 本仓打 annotated tag `v0.25.0` 并 push（tag 不 push ⇒ 下游 `go get` 不到，等于没发版）；
+2. data / analytics / orchestration / agent 各自按本设计接线并升 pin；本仓**不改消费者 pin**；
+3. core 不改代码：M0 e2e 只读 core 既有 WFA / OOS 指标。
+
+### 判据
+
+- `go build ./... && go vet ./... && go test ./... -count=1` 全 0；
+- `go run ./tools/check_api_surface` / `check_surface_freeze` / `check_release_matrix` /
+  `check_contract_shape` 四条全绿；
+- `research` 的黄金向量、数组排序稳定性、数字/时间归一、严格解码未知键、未知枚举、
+  非 v1 版本、hash 缺失 / 漂移破坏验证全绿；仓外临时模块
+  `go get github.com/ruoxizhnya/tellurion-contracts/research@v0.25.0` + `go run` 实测可解析。
 
 ## [v0.24.0] - 2026-12-01
 

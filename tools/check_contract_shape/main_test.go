@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// 最小绿基座：八条契约根各有一个无害的包。任何红腿都在这上面只动一处。
+// 最小绿基座：九条契约根各有一个无害的包。任何红腿都在这上面只动一处。
 const (
 	okDomain       = "package domain\n\n// Price 是价格。\ntype Price struct{}\n"
 	okEngine       = "package engine\n\n// Run 启动回测。\nfunc Run() {}\n"
@@ -18,6 +18,7 @@ const (
 	okRun          = "package run\n\n// ClaimView 是领取到的 run。\ntype ClaimView struct{}\n"
 	okBroker       = "package broker\n\n// OrderRequest 是下单请求。\ntype OrderRequest struct{}\n"
 	okShadow       = "package shadow\n\n// Spec 是锁定的口径。\ntype Spec struct{}\n"
+	okResearch     = "package research\n\n// ResearchSpec 是研究课题。\ntype ResearchSpec struct{}\n"
 )
 
 func greenFiles() map[string]string {
@@ -30,6 +31,7 @@ func greenFiles() map[string]string {
 		"run/base.go":          okRun,
 		"broker/base.go":       okBroker,
 		"shadow/base.go":       okShadow,
+		"research/base.go":     okResearch,
 	}
 }
 
@@ -49,7 +51,7 @@ type shapeCase struct {
 func TestContractShapeLegs(t *testing.T) {
 	cases := []shapeCase{
 		{
-			name:  "绿/八条根都在且没有形状名",
+			name:  "绿/九条根都在且没有形状名",
 			files: greenFiles(),
 		},
 		{
@@ -137,6 +139,18 @@ func TestContractShapeLegs(t *testing.T) {
 			},
 		},
 		{
+			name:     "命名红/research 导出结构体 *Options（新增契约根同样在红线内）",
+			files:    withFile(greenFiles(), "research/options.go", "package research\n\n// ProtocolOptions 命中形状名。\ntype ProtocolOptions struct{}\n"),
+			wantRed:  true,
+			wantErr:  "契约形状违规（1 项）",
+			wantSubs: []string{"导出类型 ProtocolOptions 命中 Options 族"},
+			rejectSubs: []string{
+				"禁止数据库/驱动依赖",
+				"契约根目录扫不到",
+				"一个 Go 包都没扫到",
+			},
+		},
+		{
 			name: "白名单/7 个登记符号各就各位 → 绿",
 			files: map[string]string{
 				"domain/base.go": okDomain,
@@ -155,6 +169,7 @@ func TestContractShapeLegs(t *testing.T) {
 				"run/base.go":          okRun,
 				"broker/base.go":       okBroker,
 				"shadow/base.go":       okShadow,
+				"research/base.go":     okResearch,
 			},
 		},
 		{
