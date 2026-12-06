@@ -7,7 +7,15 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.25.0` 已把 V3 M0-01 的研究协议四对象收进新 `research/` 包。
+无未发版改动：`v0.25.1` 是 `v0.25.0` 的静态检查清理补丁。
+
+## [v0.25.1] - 2026-12-06
+
+> **状态：已发版**。`main` 与 annotated tag `v0.25.1` 已推送到 origin。
+
+PATCH 变更（**无行为、无导出面、无 wire 变化**）：删除 `research/validate.go` 里
+一处未被调用的内部 helper（`staticcheck` U1000）。导出面仍为 **706**、
+`docs/api-surface.txt` 基线零改动、`research` 黄金向量与 broker wire 向量零改动。
 
 ## [v0.25.0] - 2026-12-06
 

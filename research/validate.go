@@ -241,22 +241,6 @@ func validateOptionalVersionedRef(field string, value *string) error {
 	return validateVersionedRef(field, *value)
 }
 
-// validateStringMap 校验字符串映射：必须提供（nil 拒），键/值不能是空白。
-func validateStringMap(field string, m map[string]string) error {
-	if m == nil {
-		return fmt.Errorf("%w: %s 必填（未提供与空对象不是一回事；空对象请写 {}）", ErrInvalidSpec, field)
-	}
-	for k, v := range m {
-		if strings.TrimSpace(k) == "" {
-			return fmt.Errorf("%w: %s 含空白键", ErrInvalidSpec, field)
-		}
-		if strings.TrimSpace(v) == "" {
-			return fmt.Errorf("%w: %s[%q] 是空白", ErrInvalidSpec, field, k)
-		}
-	}
-	return nil
-}
-
 // itoa 是 strconv.Itoa 的短名，避免在错误路径里反复 import。
 func itoa(v int) string { return strconv.Itoa(v) }
 

@@ -96,7 +96,7 @@ tellurion-contracts
 | CT-03 | `risk/` 新包（快照形状 + 冻结词表 + hash 纯函数 + 4 哨兵；第三轮裁决 ②） | ✅ 已落（2026-11-07，本地 tag `v0.7.0`，**未 push**）：导出面 465 → 487，冻结基线 448 → 470 行；**下游腿未做**——risk 改别名归 risk 仓、core `bundle → RiskPolicy` 接线归 `SVC-CORE-RISK-RETIRE`、三仓 pin 升级待 tag 推远端 |
 | CT-04 | `run/` 新包（claim / provenance / 父作业提交三份 wire 形状 + 子 run 幂等键；§4 口径 A + 第六轮 #9 解除） | ✅ 已落（2026-11-07，本地 tag `v0.8.0`，**未 push**）：导出面 418 → 427，冻结基线 408 → 417 行；**下游腿未做**——orchestration 改别名、core `orchestrationworker` 改用契约类型、analytics 提交报文改用契约类型归各自仓的单 |
 | CT-05 | `broker/` 新包（订单 / 成交 / 账户 wire 形状 + 三词表；材料 §3 窗口期收编） | 🔶 契约侧已落（2026-11-07，本地 tag `v0.9.0`，**未 push**）：导出面 427 → 458，冻结基线 417 → 448 行；**下游腿未做**——broker 删本地形状改引本包待 tag 推远端，判据是报文快照逐字节一致 |
-| V3 M0-01 | `research/` 新包（研究协议四对象 + refs/context + canonical/hash + 严格解码；M0 只允许 retrospective_replay + research_only） | ✅ 已落（2026-12-06，`v0.25.0` 已打标并 push）：导出面 630 → 706，冻结基线 619 → 695 行；四条护栏与全量 build/vet/test 全 0；下游四路（data / analytics / orchestration / agent）并行接线中，本仓**不改消费者 pin** |
+| V3 M0-01 | `research/` 新包（研究协议四对象 + refs/context + canonical/hash + 严格解码；M0 只允许 retrospective_replay + research_only） | ✅ 已落（2026-12-06，`v0.25.0` + PATCH `v0.25.1` 已打标并 push）：导出面 630 → 706，冻结基线 619 → 695 行；四条护栏与全量 build/vet/test 全 0；下游四路（data / analytics / orchestration / agent）并行接线中，本仓**不改消费者 pin** |
 
 ## 9. v2.0 目标增量（目标，非现状）
 
