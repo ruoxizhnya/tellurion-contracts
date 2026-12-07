@@ -34,6 +34,7 @@ import (
 	"github.com/ruoxizhnya/tellurion-contracts/domain/market"
 	contracts "github.com/ruoxizhnya/tellurion-contracts/engine"
 	"github.com/ruoxizhnya/tellurion-contracts/evidence"
+	"github.com/ruoxizhnya/tellurion-contracts/promotion"
 	"github.com/ruoxizhnya/tellurion-contracts/research"
 	"github.com/ruoxizhnya/tellurion-contracts/risk"
 	"github.com/ruoxizhnya/tellurion-contracts/run"
@@ -135,6 +136,13 @@ func wireRoots() []reflect.Type {
 		reflect.TypeOf(evidence.OOSPayload{}),
 		reflect.TypeOf(evidence.Pack{}),
 		reflect.TypeOf(evidence.PackItem{}),
+		// 策略级聚合读模型（`v0.27.0`，V3 M2 T1a）：orchestration → core / 读面的
+		// bundle 响应；闭包带出 TrialCounts（计数字段已在 wire_presence 登记为必填）。
+		reflect.TypeOf(evidence.Bundle{}),
+
+		// promotion：8 级晋级阶梯 + 迁移行（`v0.27.0`，V3 M2 T1a）。
+		// 迁移行会随账本读面进 wire（orchestration 写、strategy / core 读）。
+		reflect.TypeOf(promotion.Transition{}),
 
 		// research：V3 M0 研究协议（2026-12-06，`v0.25.0`）。
 		// 四对象 + refs/context 都是跨仓 wire 面（orchestration / data / analytics / agent），
@@ -337,6 +345,7 @@ var libraryPackages = []struct{ dir, importPath string }{
 	{"../run", modulePath + "/run"},
 	{"../dataprotocol", modulePath + "/dataprotocol"},
 	{"../evidence", modulePath + "/evidence"},
+	{"../promotion", modulePath + "/promotion"},
 	{"../research", modulePath + "/research"},
 }
 

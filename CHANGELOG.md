@@ -7,7 +7,100 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.26.1` 已记录在下面一节。
+无未发版改动：`v0.27.0` 已记录在下面一节。
+
+## [v0.27.0] - 2026-12-07
+
+> **状态：已发版**。`main` 与 annotated tag `v0.27.0` 已推送；下游可
+> `go get github.com/ruoxizhnya/tellurion-contracts@v0.27.0`
+> （只需 `evidence/` 或 `promotion/` 的可按子包分别取）。
+
+MINOR 变更（**纯加法 + 一处兼容护栏**，无破坏性变更）：**V3 M2 T1a —— bundle 类目与聚合形状
+（`evidence/`）+ 8 级晋级阶梯（新包 `promotion/`）**。设计真相：
+`tellurion-docs:docs/design/v3-0-m2-implementation-design.md` §3.1 / §3.2 / §4 / §5。
+
+### 新增（纯加法，导出面 770 → 804，+34）
+
+**`evidence/`：策略级证据聚合读模型（`EvidenceBundle`）**
+
+- `Class` 闭集 **4 值 → 8 值**（只加不改，原四类的字符串值一字未动）：新增
+  `ClassBatchEventDiff`（`"batch_event_diff"`）/ `ClassInvestmentValidation`
+  （`"investment_validation"`）/ `ClassTechnicalValidation`（`"technical_validation"`）/
+  `ClassTrialCounts`（`"trial_counts"`）。`Class.Valid()` 收 8 值。
+- `BundleClasses() []Class`：bundle 类目的**固定顺序拷贝（7 类）** ——
+  `strategy_identity, shadow_comparison, oos_conclusion, batch_event_diff,
+  investment_validation, technical_validation, trial_counts`（`v1_elements` **不**在其内）。
+- `Coverage` 三值（`complete` / `incomplete` / `unavailable`）+ `Valid()`。
+- `TrialCounts`（`source_ref` / `attempts` / `failed` / `inconclusive` /
+  `environment_failed` / `uncovered` / `amendments`）+ `Validate()`：来源非空、各项 `>= 0`、
+  **其余各项之和 `<= attempts`**。
+- `Bundle`（9 字段）+ `Validate()` + `ComputeContentHash()`、`ComputeEvidenceID()`。
+
+**`promotion/`（新包，8 符号组共 18 个导出符号）**：`Stage` 8 级闭集 +
+`LadderVersion`（`"promotion-ladder/v1"`）+ `Stages()`（固定序拷贝）/ `Valid` / `Rank`
+（非法 -1）/ `Next` / `Prev`（**只相邻一步**）+ `Transition` + `Validate` / `ContentHash`。
+
+### 兼容约束（**run 包语义不得放宽**）
+
+`Pack` 仍是 **run 级**读面，**只收原四类**：`Pack.Validate` 收到 bundle 专有类
+（`batch_event_diff` / `investment_validation` / `technical_validation` / `trial_counts`）
+**点名拒绝**。`PackItem.Validate` 收 8 类（词表层次），但「哪一层收哪些类」由
+`Pack.Validate` 与 `Bundle.Validate` 分别判定 —— 词表合法 ≠ 这一层收它。
+破坏验证：放开这条 → `TestPackRejectsBundleOnlyClasses` 红。
+
+### bundle 的机械判据（逐条 fail-closed）
+
+1. **7 类必齐且不重复**：空 `items` / 缺类 / 重复类各自报错并**点名**类目；
+   `v1_elements` 与 8 值之外的类一律拒。
+2. **`coverage` 是 items 的函数**（防「状态互借」）：任一 `unavailable` ⇒ `unavailable`；
+   否则任一 `absent` ⇒ `incomplete`；否则 `complete`。不一致即报错
+   （有 unavailable 却写 complete、有 absent 却写 complete、全 present 却写 incomplete 均红）。
+3. **`evidence_id` 内容派生**：`ComputeEvidenceID(definition_hash, protocol_ref)`，
+   域标签 `tellurion.evidence.bundle_id/v1` + canonical
+   `{"definition_hash","protocol_ref"}`，返回 **32 位小写 hex**（sha256 前 32 字符）。
+   `Bundle.Validate` 要求字段值等于复算值。
+4. **`content_hash` 内容派生**：域标签 `tellurion.evidence.bundle_content/v1`，canonical
+   字段序 `definition_hash, protocol_ref, counts, items`；`items` 按**类名升序**，
+   每条字段序 `class,status,ref,hash,reason`（空值写 `""`）；**排除** `evidence_id` /
+   `content_hash` 自身（避免自引用）。返回 64 位小写 hex。
+   > 口径注记：本节的字段序（`counts` 在 `items` 前）按 T1a 施工单逐字执行；
+   > 设计稿 §3.1 规则 4 的列举顺序写作 `items` 在前。**下游必须调用
+   > `Bundle.ComputeContentHash()`**（唯一实现），不得按文档自行拼字节 ——
+   > 两处文字已在 `docs/API.md` §4 按实现口径对齐，待 T0 文档回合消歧。
+5. **`unresolved`** 每项非空、去重且升序（`Validate` 只判「无重复且升序」，不改值）。
+
+### `promotion` 只判形状、不判准入
+
+`Transition.Validate` 判：`definition_hash` 64 hex、`from`/`to` 合法且 **`from != to`**、
+`actor`/`reason` 非空、`evidence_id` 32 hex、`evidence_hash` 64 hex、`evidence_refs`
+非空 + 每项 `scheme://` + **去重升序**、`decided_at` 可被 `time.Parse(time.RFC3339)`
+解析且 **UTC、秒级、`Z` 结尾**。**不**判「这一级需要哪些证据」（门禁归 orchestration T3）。
+`ContentHash` 域标签 `tellurion.promotion.transition/v1`，canonical 字段序 =
+结构体声明序（`evidence_refs` → `decided_at`），64 hex。
+
+### 测试与破坏验证
+
+- 新增 `evidence/bundle_test.go`：`BundleClasses` 顺序与拷贝、7 类齐全通过、
+  缺类/重复/空 items 各自红并点名、`v1_elements`/未知类拒、`Pack` 兼容护栏、
+  coverage 三种不一致各自红、`TrialCounts` 边界、身份字段逐条红、
+  **两条 golden**（全 present / 含 absent：测试里写死手工 canonical 串 + 期望 hex，
+  先用 `canonical.Hash` 独立复算再要求被测函数相等）+ `evidence_id` golden。
+- 新增 `promotion/promotion_test.go`：阶梯顺序/拷贝、`Rank`/`Valid`/`Next`/`Prev`
+  （含往返恒等）、未知阶段拒、迁移行 16 条红用例逐条点名、迁移行 golden。
+- 破坏验证 4 条（改坏 → 指定用例红 → 逐字节还原 → 复绿，SHA256 前后一致）：
+  1. `Bundle.Validate` 去掉缺类检查 ⇒ `TestBundleValidateMissingClass` 红；
+  2. coverage 计算把 `unavailable` 当 `incomplete` ⇒
+     `TestBundleCoverageMustMatchItems/unavailable_but_complete` 红；
+  3. `Pack.Validate` 放开 bundle 专有类 ⇒ `TestPackRejectsBundleOnlyClasses` 红；
+  4. `promotion.Next` 跨两级 ⇒ `TestNextPrevAreAdjacent` 红。
+- `conformance`：`evidence.Bundle` / `promotion.Transition` 登记为 wire 根（json tag 守卫），
+  `promotion/` 进全仓审计清单，`evidence.TrialCounts` 六项计数登记为**必填**并写明理由。
+
+### 下游
+
+- orchestration（T2 读面 / T3 账本）可 `go get …@v0.27.0`；**只需 `evidence/` / `promotion/`
+  的仓不消费新符号时无须立即升 pin**（纯加法，旧符号签名零改动）。
+- `api-surface.txt` **+34 行、既有 0 改**；`go build/vet/test ./...` 与四条 `tools/check_*` 全 0。
 
 ## [v0.26.1] - 2026-12-07
 

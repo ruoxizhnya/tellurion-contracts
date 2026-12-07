@@ -28,6 +28,7 @@ verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节�
   broker/     交易通道 wire 面：订单 / 成交 / 账户形状 + 三词表（✅ 2026-11-07 新建，31 个导出符号）
   shadow/     影子对照五项口径锁：Spec / Caliber / Turnover（✅ 2026-12-01 下沉，10 个导出符号）
   research/   V3 M0 研究协议：四对象 + refs/context + Scalar/WFAPlan + canonical/hash + 严格解码（✅ 2026-12-06 新建，76 个导出符号）
+  promotion/  V3 M2 晋级阶梯：Stage 8 级 + LadderVersion + Stages/Valid/Rank/Next/Prev + Transition/ContentHash（✅ 2026-12-07 新建，18 个导出符号）
   fees/       费率 / 滑点 / 成本模型的**定义**（算钱留在 core）
 ```
 
@@ -51,6 +52,7 @@ verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节�
 | `broker/` | 交易通道 wire 面：`Side` / `OrderType` / `OrderStatus` 三词表 + 订单 / 成交 / 账户 / 紧急清仓十二个 struct | 零 I/O、零时钟、零 decode；**字段名 / 可空性 / 顺序逐字冻结**；不迁 XTP 适配器内部类型、`OrderRequest.Fingerprint`、12 个契约哨兵、`broker.order_acks` DDL；`quantity` 整股 `int` 与 `domain` 的 `float64` **禁止**别名等同（见 `docs/API.md` §5.8、`docs/api-schema.md` §3.2） |
 | `fees/` | 成本模型的形状 | 不算钱（成交额 × 费率、最低佣金兜底在 core 的 tracker / mock_trader；本包实测零算术，见 `docs/API.md` §8 #3 的裁决依据） |
 | `research/` | V3 M0 研究协议的纯形状：`ResearchSpec` / `UniverseSpec` / `LabelSpec` / `ResearchProtocol` + `ProtocolRef` / `ResearchContext` + `Scalar` / `WFAPlan` + 冻结词表 + 严格 `Validate` / `Parse*` + 五条域标签 canonical/hash | 零 I/O、零时钟、零存储；**不复制**切窗 / 锁档 / purge-embargo / 指标 / 证据账算法；不做 refs 解析、trial attempt 计数、HTTP API；M0 只允许 `retrospective_replay` + `research_only` + `pit_assertion=not_asserted`（见 `docs/API.md` §5.12） |
+| `promotion/` | V3 M2 晋级阶梯的纯形状：`Stage` 8 级闭集 + `LadderVersion` + `Stages` / `Valid` / `Rank` / `Next` / `Prev`（只相邻一步）+ `Transition` + `Validate` / `ContentHash` | 零 I/O、零时钟、零存储；**不判准入**（哪一级需要哪些证据、谁批准、回退审计归 orchestration T3）；`Validate` 只判 `from != to` 与字段自洽，不判相邻性（由 `Next`/`Prev` 表达给调用方）；不落账本 DDL（见 `docs/API.md` `promotion/` 节） |
 
 ## 4. 三份契约（功能的边界就在这三份文件里）
 
@@ -97,6 +99,7 @@ tellurion-contracts
 | CT-04 | `run/` 新包（claim / provenance / 父作业提交三份 wire 形状 + 子 run 幂等键；§4 口径 A + 第六轮 #9 解除） | ✅ 已落（2026-11-07，本地 tag `v0.8.0`，**未 push**）：导出面 418 → 427，冻结基线 408 → 417 行；**下游腿未做**——orchestration 改别名、core `orchestrationworker` 改用契约类型、analytics 提交报文改用契约类型归各自仓的单 |
 | CT-05 | `broker/` 新包（订单 / 成交 / 账户 wire 形状 + 三词表；材料 §3 窗口期收编） | 🔶 契约侧已落（2026-11-07，本地 tag `v0.9.0`，**未 push**）：导出面 427 → 458，冻结基线 417 → 448 行；**下游腿未做**——broker 删本地形状改引本包待 tag 推远端，判据是报文快照逐字节一致 |
 | V3 M0-01 | `research/` 新包（研究协议四对象 + refs/context + canonical/hash + 严格解码；M0 只允许 retrospective_replay + research_only） | ✅ 已落（2026-12-06，`v0.25.0` + PATCH `v0.25.1` 已打标并 push）：导出面 630 → 706，冻结基线 619 → 695 行；四条护栏与全量 build/vet/test 全 0；下游四路（data / analytics / orchestration / agent）并行接线中，本仓**不改消费者 pin** |
+| V3 M2 T1a | `evidence/` 扩 bundle 类目与聚合形状（`BundleClasses` 7 类 / `Coverage` / `TrialCounts` / `Bundle` + `ComputeContentHash` / `ComputeEvidenceID`）+ 新包 `promotion/`（`Stage` 8 级 + `Transition`，只判形状不判准入） | ✅ 已落（2026-12-07，`v0.27.0` 已打标并 push）：导出面 770 → 804（+34，纯加法），冻结基线 759 → 793 行（`api-surface.txt` 既有一行未改）；**兼容护栏**：`Pack.Validate` 仍只收 run 级原四类；四条护栏与全量 build/vet/test 全 0；下游 orchestration T2/T3 按需升 pin，其余仓旧 pin 不受影响 |
 
 ## 9. v2.0 目标增量（目标，非现状）
 

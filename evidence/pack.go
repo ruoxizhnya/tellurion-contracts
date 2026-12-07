@@ -38,7 +38,18 @@ func (s Status) Valid() bool {
 	return s == StatusPresent || s == StatusAbsent || s == StatusUnavailable
 }
 
-// Class 是证据类别（E-V43-1 的四类，冻结词表）。
+// Class 是证据类别（冻结词表；`v0.27.0` 起 8 值闭集）。
+//
+// 8 个值分两层，**不得混用**（V3 M2 T1a）：
+//
+//   - **run 级四类**（E-V43-1 原口径）：`strategy_identity` / `shadow_comparison` /
+//     `oos_conclusion` / `v1_elements` —— `Pack` 只收这四类；
+//   - **bundle 类目**：上述前三类 + `batch_event_diff` / `investment_validation` /
+//     `technical_validation` / `trial_counts` —— `Bundle` 收且只收这 7 类
+//     （见 `BundleClasses()`；`v1_elements` 不进策略级聚合）。
+//
+// 后四个类目是 bundle 专有：run 级 `Pack.Validate` 收到它们**必须报错并点名**，
+// 否则「run 级证据包」会被悄悄放宽成「策略级聚合」，既有的 run 包语义随之作废。
 type Class string
 
 const (
@@ -48,14 +59,27 @@ const (
 	ClassShadowComparison Class = "shadow_comparison"
 	// ClassOOSConclusion：样本外结论（账本 kind=oos；类名与 kind 名不同是历史口径）。
 	ClassOOSConclusion Class = "oos_conclusion"
-	// ClassV1Elements：V1 五要素（文件报告）。
+	// ClassV1Elements：V1 五要素（文件报告；run 级专用，不进 bundle）。
 	ClassV1Elements Class = "v1_elements"
+	// ClassBatchEventDiff：Batch/Event 差异归因结论（analytics 产出，bundle 专有）。
+	ClassBatchEventDiff Class = "batch_event_diff"
+	// ClassInvestmentValidation：投资验证报告（analytics 产出，bundle 专有）。
+	ClassInvestmentValidation Class = "investment_validation"
+	// ClassTechnicalValidation：技术验证报告（analytics 产出，bundle 专有）。
+	ClassTechnicalValidation Class = "technical_validation"
+	// ClassTrialCounts：试验/修订计数快照（orchestration 产出，bundle 专有）。
+	ClassTrialCounts Class = "trial_counts"
 )
 
-// Valid 报告类别是否在冻结词表内（零值 `""` → false）。
+// Valid 报告类别是否在冻结词表内（8 值；零值 `""` → false）。
+//
+// 注意：`Valid()` 收 8 值，但「哪一层收哪些类」由 `Pack.Validate` 与
+// `Bundle.Validate` 分别判定 —— 词表合法 ≠ 这一层收它。
 func (c Class) Valid() bool {
 	switch c {
 	case ClassStrategyIdentity, ClassShadowComparison, ClassOOSConclusion, ClassV1Elements:
+		return true
+	case ClassBatchEventDiff, ClassInvestmentValidation, ClassTechnicalValidation, ClassTrialCounts:
 		return true
 	default:
 		return false
@@ -87,7 +111,7 @@ type PackItem struct {
 // Validate 校验单类证据的三态自洽（状态与字段互斥）。
 func (i PackItem) Validate() error {
 	if !i.Class.Valid() {
-		return fmt.Errorf("class %q 不在冻结词表内（strategy_identity / shadow_comparison / oos_conclusion / v1_elements）", i.Class)
+		return fmt.Errorf("class %q 不在冻结词表内（strategy_identity / shadow_comparison / oos_conclusion / v1_elements / batch_event_diff / investment_validation / technical_validation / trial_counts）", i.Class)
 	}
 	if !i.Status.Valid() {
 		return fmt.Errorf("class %s 的 status %q 不在三态内（present / absent / unavailable）", i.Class, i.Status)
@@ -185,6 +209,10 @@ type Pack struct {
 }
 
 // Validate 校验证据包：主体非空、items 非空、类别不重复、每类三态自洽。
+//
+// **兼容约束（`v0.27.0`）**：`Pack` 是 **run 级**读面，只接受原四类。bundle 专有类
+// （`batch_event_diff` / `investment_validation` / `technical_validation` /
+// `trial_counts`）即使词表合法，也必须在这里被点名拒绝 —— 策略级聚合走 `Bundle`。
 func (p Pack) Validate() error {
 	if strings.TrimSpace(p.RunID) == "" {
 		return fmt.Errorf("run_id 必填（证据包必须指明是谁的证据）")
@@ -194,6 +222,9 @@ func (p Pack) Validate() error {
 	}
 	seen := make(map[Class]bool, len(p.Items))
 	for _, item := range p.Items {
+		if isBundleOnlyClass(item.Class) {
+			return fmt.Errorf("class %s 是 bundle 专有类目，run 级证据包 Pack 只接受原四类（strategy_identity / shadow_comparison / oos_conclusion / v1_elements），策略级聚合请用 Bundle", item.Class)
+		}
 		if seen[item.Class] {
 			return fmt.Errorf("class %s 重复出现（同一类只能有一个结论，两条会让人挑着信）", item.Class)
 		}

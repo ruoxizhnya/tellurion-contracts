@@ -156,6 +156,10 @@ var requiredScalarFields = map[string]scalarRule{
 		reason: "trial 预算必填且必须 > 0；0 不是「不限制」而是「不允许任何 trial」",
 		fields: []string{"MaxTrials"},
 	},
+	"evidence.TrialCounts": {
+		reason: "bundle 的试验/修订计数快照必填（`v0.27.0`）：六项计数是「各状态各几次」，0 表示该状态没有发生（缺席的快照应整条 absent / unavailable，而不是靠 0 暗示）；分母与各项之和的关系由 `TrialCounts.Validate` 判",
+		fields: []string{"Attempts", "Failed", "Inconclusive", "EnvironmentFailed", "Uncovered", "Amendments"},
+	},
 }
 
 // 历史：AD-1…AD-11 于 2026-12-01 由主任逐条裁决，原 `pendingScalarFields`（「已知待裁决」第三档）
