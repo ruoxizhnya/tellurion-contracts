@@ -7,7 +7,81 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.26.0` 已记录在下面一节。
+无未发版改动：`v0.26.1` 已记录在下面一节。
+
+## [v0.26.1] - 2026-12-07
+
+> **状态：已发版**。`main` 与 annotated tag `v0.26.1` 已推送；下游可
+> `go get github.com/ruoxizhnya/tellurion-contracts/portfolio@v0.26.1`（`strategy` / `canonical` 未改动，`v0.26.0` 的 pin 仍可用）。
+
+PATCH 变更（**纯加法 + `Validate` 收紧，无破坏性变更**）：**V3 M1 施工期修正 ——
+`portfolio.RebalanceDecision` 补两列输入身份 + `Validate` 条件耦合**。
+
+**为什么是 PATCH**：既有形状「缺字段」导致失败决策无法表示、身份只能伪造 ——
+这是形状刚落地就暴露的实现缺陷（core T4 实测），不是语义扩张。改动为**纯加法
+两字段 + 校验收紧**，既有字段名 / 类型 / 相对顺序零改动，导出符号数不变，
+`research` 的 golden 与 fixtures 零改动。**新增两字段的 canonical 序是插入**
+（`policy_hash` → `dataset_snapshot_hash` → `info_set_hash` → `as_of`）。
+
+触发事实（两条，均为实测而非推测）：
+
+1. **缺输入身份**：形状不带 `dataset_snapshot_hash` / `info_set_hash`，而 core 落决策账本
+   （`quant.decision_ledger`）要求这两列必填。实现方只能拿 `from_portfolio_hash` /
+   `target_portfolio_hash` 顶替 —— 把「哪份数据」写成「哪个组合」，属**伪造身份**。
+2. **失败决策表示不出来**：`Validate` 原本要求 `definition_hash` / `policy_hash` 恒为 hex64，
+   但 `failure_reason = missing_definition` / `missing_policy` 恰恰是「没有它」的情形
+   ⇒ 该决策过不了自己的形状校验。
+
+### 新增（纯加法）
+
+- `RebalanceDecision.DatasetSnapshotHash`（JSON `dataset_snapshot_hash`）：**输入数据快照身份**
+  （64 位小写 hex），**插入**在 `PolicyHash` 之后、`AsOf` 之前。
+- `RebalanceDecision.InfoSetHash`（JSON `info_set_hash`）：**信息集身份**（64 位小写 hex），
+  紧随 `dataset_snapshot_hash`。
+- 注释写清：这两项是**输入身份**，与组合身份（`from_portfolio_hash` / `target_portfolio_hash`）
+  是不同东西，禁止互相顶替。
+- 新测试：`TestRebalanceFailureAllowsOnlyCorrespondingEmptyIdentity`（条件耦合正反例）、
+  `TestRebalanceInputIdentityRequired`（成功决策缺任一输入身份即拒）、
+  `TestRebalanceDecisionJSONFieldOrder`（`json.Marshal` 字段序 = 声明序，
+  断言 `policy_hash` < `dataset_snapshot_hash` < `info_set_hash` < `as_of`）。
+
+### 变更（`Validate` 收紧）
+
+- **条件耦合**（设计 §2.3）：
+  - `failure_reason == ""` ⇒ 六项身份（`definition_hash` / `policy_hash` /
+    `dataset_snapshot_hash` / `info_set_hash` / `from_portfolio_hash` /
+    `target_portfolio_hash`）**全部** 64 位小写 hex；
+  - `failure_reason == "missing_definition"` ⇒ 只放行 `definition_hash` 为空，其余五项仍须合法；
+  - `failure_reason == "missing_policy"` ⇒ 只放行 `policy_hash` 为空，其余五项仍须合法；
+  - **其余任何非空 `failure_reason`** ⇒ 六项身份仍须合法（失败原因不是跳过身份校验的后门）。
+  - 报错点名「哪个字段 + 哪条规则」。
+- `failure_reason` 词表校验上移到身份校验之前（未知原因不再先去报身份错），语义不变。
+- `decision_id` 的注释口径纠正为**内容派生**（`canonical.Hash("tellurion.portfolio.decision_id/v1",
+  {run_id, definition_hash, policy_hash, as_of, from_portfolio_hash, target_portfolio_hash})`
+  前 32 字符），**不用随机数** —— 随机 ID 会让同一次决策在重放时换身份，幂等随之失效。
+  本次只改注释：`decision_id` 的生成点归 core。
+
+### 明确不做
+
+- 不给形状加任何 `Hash()` / `ContentHash()` 派生方法（ADR-053 D4，`TestShapeHasNoHashMethod` 仍绿）。
+- 不改既有字段名 / 类型 / 相对顺序（两列是**插入**，不是重排）。
+- 不改 `research` 的既有 golden 与 fixtures；不引入依赖；无 `replace` / `go.work` / 伪版本。
+- 不在本仓写 `decision_id` 生成算法（归 core）。
+
+### 验证
+
+- `go build ./... && go vet ./... && gofmt -l .`（空）；`go test ./... -count=1 -p 1` 全绿
+  （含既有 `TestRebalanceFailedDecisionHasNoOrders` 等**期望值未改** —— 本次规则未改变它们的合法/非法判定）。
+- 四道护栏绿：`check_api_surface`（770/770）、`check_release_matrix`、`check_contract_shape`、
+  `check_surface_freeze`（759 行指纹，仅 `RebalanceDecision` 1 行变更）。
+- 2 条破坏验证真跑（改坏 → 红 → 逐字节还原 → SHA256 与 `git hash-object` 一致 → 复绿）：
+  ①`failure_reason != ""` 时六项全部跳过校验 ⇒ `TestRebalanceFailureAllowsOnlyCorrespondingEmptyIdentity` 红；
+  ②`DatasetSnapshotHash` 挪到 `AsOf` 之后 ⇒ `TestRebalanceDecisionJSONFieldOrder` 红。
+- 仓外 `go get github.com/ruoxizhnya/tellurion-contracts@v0.26.1` 实测通过。
+- 下游需同步：**core** 现 pin `v0.26.0` 且消费该形状 ⇒ 必须升 `v0.26.1` 并重算
+  `TestRebalanceGolden` / `TestRebalanceLedgerCarriesInputIdentity` 的六项身份 golden；
+  **strategy** 现 pin `v0.26.0` 但不消费 `portfolio` 形状 ⇒ 无需跟随，可留在 `v0.26.0`
+  （模块级 `go get` 会在下次 bump 时自然带上）。
 
 ## [v0.26.0] - 2026-12-07
 

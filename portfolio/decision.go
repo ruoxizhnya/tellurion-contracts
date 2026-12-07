@@ -140,7 +140,11 @@ type RiskRejection struct {
 //
 // `content_hash` 是派生字段（不入自身 canonical），本包允许为空。
 type RebalanceDecision struct {
-	// DecisionID 是 32 位小写 hex（16 字节密码学随机 → hex，复用 core 既有口径）。
+	// DecisionID 是 32 位小写 hex，**内容派生**（设计 §2.3）：
+	// canonical.Hash("tellurion.portfolio.decision_id/v1", {run_id,
+	// definition_hash, policy_hash, as_of, from_portfolio_hash,
+	// target_portfolio_hash}) 的前 32 字符。**不用随机数**——随机 ID 会让同一次
+	// 决策在重放时换身份，幂等随之失效（M1 出口 #1 要求可重放）。
 	DecisionID string `json:"decision_id"`
 	// RunID 是归属 run（非空）。
 	RunID string `json:"run_id"`
@@ -148,6 +152,16 @@ type RebalanceDecision struct {
 	DefinitionHash string `json:"definition_hash"`
 	// PolicyHash 是组合策略身份（= PortfolioPolicy.content_hash）。
 	PolicyHash string `json:"policy_hash"`
+	// DatasetSnapshotHash 是**输入数据快照身份**（64 位小写 hex）。
+	//
+	// 它与组合身份（FromPortfolioHash / TargetPortfolioHash）是不同东西：
+	// 前者回答「用的哪份数据」，后者回答「哪个组合」。禁止互相顶替 ——
+	// 拿组合 hash 填这一列，就是把「哪份数据」写成「哪个组合」，属伪造身份。
+	DatasetSnapshotHash string `json:"dataset_snapshot_hash"`
+	// InfoSetHash 是**信息集身份**（64 位小写 hex）。
+	//
+	// 同理独立于组合身份：信息集回答「决策可见的信息边界」，不得由组合 hash 顶替。
+	InfoSetHash string `json:"info_set_hash"`
 	// AsOf 是决策时点（RFC3339 UTC，`Z` 结尾）。
 	AsOf string `json:"as_of"`
 	// FromPortfolioHash 是当前组合身份。
@@ -183,19 +197,13 @@ func (d RebalanceDecision) Validate() error {
 	if strings.TrimSpace(d.RunID) == "" {
 		return fmt.Errorf("run_id 必填且不能是空白")
 	}
-	if err := validateHex64("definition_hash", d.DefinitionHash); err != nil {
-		return err
+	if !d.FailureReason.Valid() {
+		return fmt.Errorf("failure_reason=%q 不在冻结词表（\"\" / missing_policy / missing_definition / empty_target / weight_sum_exceeds_one / no_price / turnover_exceeded / universe_empty）", d.FailureReason)
 	}
-	if err := validateHex64("policy_hash", d.PolicyHash); err != nil {
+	if err := validateIdentityByFailureReason(d); err != nil {
 		return err
 	}
 	if err := validateRFC3339UTC("as_of", d.AsOf); err != nil {
-		return err
-	}
-	if err := validateHex64("from_portfolio_hash", d.FromPortfolioHash); err != nil {
-		return err
-	}
-	if err := validateHex64("target_portfolio_hash", d.TargetPortfolioHash); err != nil {
 		return err
 	}
 	if err := validateOrders(d.Orders); err != nil {
@@ -219,9 +227,6 @@ func (d RebalanceDecision) Validate() error {
 	if d.EstTurnover < 0 {
 		return fmt.Errorf("est_turnover 必须 ≥ 0，得到 %v", d.EstTurnover)
 	}
-	if !d.FailureReason.Valid() {
-		return fmt.Errorf("failure_reason=%q 不在冻结词表（\"\" / missing_policy / missing_definition / empty_target / weight_sum_exceeds_one / no_price / turnover_exceeded / universe_empty）", d.FailureReason)
-	}
 	if d.FailureReason != FailureReasonNone && len(d.Orders) > 0 {
 		return fmt.Errorf("failure_reason=%q 时 orders 必须为空，得到 %d 条腿（失败决策不得带可执行腿）",
 			d.FailureReason, len(d.Orders))
@@ -229,6 +234,62 @@ func (d RebalanceDecision) Validate() error {
 	if d.ContentHash != "" {
 		if err := validateHex64("content_hash", d.ContentHash); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// identityField 是一项决策身份的登记项：字段名 + 取值 + 「哪条失败原因允许它为空」+ 规则原文。
+type identityField struct {
+	field     string
+	value     string
+	mayEmpty  FailureReason
+	allowance string
+}
+
+// identityFields 返回六项决策身份的登记序（顺序与结构体声明一致，只影响报错先后）。
+//
+// 六项里有三种「身份」，不得互借（设计 §2.3）：
+//   - 策略身份：definition_hash / policy_hash；
+//   - 输入身份：dataset_snapshot_hash（数据快照）/ info_set_hash（信息集）；
+//   - 组合身份：from_portfolio_hash / target_portfolio_hash。
+func identityFields(d RebalanceDecision) []identityField {
+	return []identityField{
+		{"definition_hash", d.DefinitionHash, FailureReasonMissingDefinition,
+			"仅 failure_reason=missing_definition 时可为空，其余原因下必须是 64 位小写 hex"},
+		{"policy_hash", d.PolicyHash, FailureReasonMissingPolicy,
+			"仅 failure_reason=missing_policy 时可为空，其余原因下必须是 64 位小写 hex"},
+		{"dataset_snapshot_hash", d.DatasetSnapshotHash, "",
+			"任何 failure_reason 下都必须是 64 位小写 hex（输入身份不得由组合 hash 顶替）"},
+		{"info_set_hash", d.InfoSetHash, "",
+			"任何 failure_reason 下都必须是 64 位小写 hex（输入身份不得由组合 hash 顶替）"},
+		{"from_portfolio_hash", d.FromPortfolioHash, "",
+			"任何 failure_reason 下都必须是 64 位小写 hex（组合身份不得由输入 hash 顶替）"},
+		{"target_portfolio_hash", d.TargetPortfolioHash, "",
+			"任何 failure_reason 下都必须是 64 位小写 hex（组合身份不得由输入 hash 顶替）"},
+	}
+}
+
+// validateIdentityByFailureReason 实现「条件耦合」（设计 §2.3，M1 施工期修正）。
+//
+//   - failure_reason == "" ⇒ 六项身份**全部**为 64 位小写 hex；
+//   - failure_reason == missing_definition ⇒ 只放行 definition_hash 为空；
+//   - failure_reason == missing_policy ⇒ 只放行 policy_hash 为空；
+//   - 其余任何非空 failure_reason ⇒ 六项身份仍必须合法。
+//
+// 失败原因**不是**「跳过身份校验」的后门：只有「缺的那一项」与「对应失败原因」一一
+// 对应时才放行，别的原因缺任何一项都拒。没有这条耦合，missing_definition 这种失败
+// 决策根本表示不出来（它恰恰是「没有 definition_hash」的情形）。报错同时点名
+// 「哪个字段」与「哪条规则」，便于落账方定位。
+func validateIdentityByFailureReason(d RebalanceDecision) error {
+	for _, identity := range identityFields(d) {
+		if strings.TrimSpace(identity.value) == "" &&
+			identity.mayEmpty != FailureReasonNone && d.FailureReason == identity.mayEmpty {
+			continue
+		}
+		if err := validateHex64(identity.field, identity.value); err != nil {
+			return fmt.Errorf("%s（条件耦合规则：%s；当前 failure_reason=%q）",
+				err.Error(), identity.allowance, d.FailureReason)
 		}
 	}
 	return nil

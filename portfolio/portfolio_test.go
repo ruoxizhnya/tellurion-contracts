@@ -1,6 +1,7 @@
 package portfolio
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -36,6 +37,8 @@ func validDecision() RebalanceDecision {
 		RunID:               "run-2026-12-07",
 		DefinitionHash:      hexOf('2', 64),
 		PolicyHash:          hexOf('3', 64),
+		DatasetSnapshotHash: hexOf('6', 64),
+		InfoSetHash:         hexOf('7', 64),
 		AsOf:                "2026-12-07T09:30:00Z",
 		FromPortfolioHash:   hexOf('4', 64),
 		TargetPortfolioHash: hexOf('5', 64),
@@ -217,6 +220,141 @@ func TestRebalanceFailedDecisionHasNoOrders(t *testing.T) {
 		if err := decision.Validate(); err != nil {
 			t.Errorf("failure_reason=%q 且 orders 为空必须合法：%v", reason, err)
 		}
+	}
+}
+
+// 条件耦合：只有「缺的那一项」与「对应失败原因」一一对应时才放行；
+// 其余任何 failure_reason 下六项身份仍必须合法（失败原因不是跳过校验的后门）。
+func TestRebalanceFailureAllowsOnlyCorrespondingEmptyIdentity(t *testing.T) {
+	cases := []struct {
+		name   string
+		reason FailureReason
+		mutate func(*RebalanceDecision)
+		wantOK bool
+	}{
+		{"missing_definition 缺 definition_hash", FailureReasonMissingDefinition,
+			func(d *RebalanceDecision) { d.DefinitionHash = "" }, true},
+		{"missing_definition 缺 policy_hash", FailureReasonMissingDefinition,
+			func(d *RebalanceDecision) { d.PolicyHash = "" }, false},
+		{"missing_policy 缺 policy_hash", FailureReasonMissingPolicy,
+			func(d *RebalanceDecision) { d.PolicyHash = "" }, true},
+		{"missing_policy 缺 definition_hash", FailureReasonMissingPolicy,
+			func(d *RebalanceDecision) { d.DefinitionHash = "" }, false},
+		{"no_price 缺 definition_hash", FailureReasonNoPrice,
+			func(d *RebalanceDecision) { d.DefinitionHash = "" }, false},
+		{"no_price 缺 policy_hash", FailureReasonNoPrice,
+			func(d *RebalanceDecision) { d.PolicyHash = "" }, false},
+		{"no_price 缺 dataset_snapshot_hash", FailureReasonNoPrice,
+			func(d *RebalanceDecision) { d.DatasetSnapshotHash = "" }, false},
+		{"no_price 缺 info_set_hash", FailureReasonNoPrice,
+			func(d *RebalanceDecision) { d.InfoSetHash = "" }, false},
+		{"missing_definition 缺 dataset_snapshot_hash", FailureReasonMissingDefinition,
+			func(d *RebalanceDecision) { d.DatasetSnapshotHash = "" }, false},
+		{"missing_policy 缺 info_set_hash", FailureReasonMissingPolicy,
+			func(d *RebalanceDecision) { d.InfoSetHash = "" }, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			decision := validDecision()
+			decision.FailureReason = tc.reason
+			decision.Orders = nil
+			decision.Reasons = []LegReason{
+				{Symbol: "000001.SZ", Reason: LegReasonExcludedNoPrice},
+				{Symbol: "600000.SH", Reason: LegReasonHoldInBand},
+			}
+			tc.mutate(&decision)
+
+			err := decision.Validate()
+			if tc.wantOK {
+				if err != nil {
+					t.Fatalf("%s 必须合法：%v", tc.name, err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("%s 必须拒（失败原因不得成为跳过身份校验的后门）", tc.name)
+			}
+			if !strings.Contains(err.Error(), "failure_reason") {
+				t.Errorf("错误信息必须点出条件耦合规则：%v", err)
+			}
+		})
+	}
+}
+
+// 输入身份（数据快照 / 信息集）在成功决策里必填：缺一即拒，且报错点名该字段。
+func TestRebalanceInputIdentityRequired(t *testing.T) {
+	for _, field := range []string{"dataset_snapshot_hash", "info_set_hash"} {
+		t.Run(field, func(t *testing.T) {
+			decision := validDecision()
+			if decision.FailureReason != FailureReasonNone {
+				t.Fatalf("本用例要求成功决策，得到 failure_reason=%q", decision.FailureReason)
+			}
+			switch field {
+			case "dataset_snapshot_hash":
+				decision.DatasetSnapshotHash = ""
+			case "info_set_hash":
+				decision.InfoSetHash = ""
+			}
+			err := decision.Validate()
+			if err == nil {
+				t.Fatalf("failure_reason==\"\" 时缺 %s 必须拒", field)
+			}
+			if !strings.Contains(err.Error(), field) {
+				t.Errorf("错误信息必须点名 %s：%v", field, err)
+			}
+		})
+	}
+
+	// 空白串与非 hex 同样拒（不是「有值就行」）。
+	blank := validDecision()
+	blank.DatasetSnapshotHash = "  "
+	if err := blank.Validate(); err == nil {
+		t.Errorf("dataset_snapshot_hash 为空白必须拒")
+	}
+	badHex := validDecision()
+	badHex.InfoSetHash = strings.Repeat("G", 64)
+	if err := badHex.Validate(); err == nil {
+		t.Errorf("info_set_hash 非 hex 必须拒")
+	}
+}
+
+// canonical 依赖结构体**声明序**：JSON 字段出现顺序必须与声明序一致。
+// 这里用字符串下标断言插入位置 —— policy_hash < dataset_snapshot_hash < info_set_hash < as_of。
+func TestRebalanceDecisionJSONFieldOrder(t *testing.T) {
+	raw, err := json.Marshal(validDecision())
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	doc := string(raw)
+
+	order := []string{
+		"decision_id", "run_id", "definition_hash", "policy_hash",
+		"dataset_snapshot_hash", "info_set_hash", "as_of",
+		"from_portfolio_hash", "target_portfolio_hash",
+		"orders", "reasons", "rejected", "est_cost", "est_turnover",
+		"failure_reason", "content_hash",
+	}
+	prev := -1
+	for _, field := range order {
+		key := `"` + field + `":`
+		idx := strings.Index(doc, key)
+		if idx < 0 {
+			t.Fatalf("JSON 里缺字段 %s：%s", field, doc)
+		}
+		if idx <= prev {
+			t.Errorf("字段 %s 出现在前一个字段之前（声明序被改：idx=%d, prev=%d）：%s", field, idx, prev, doc)
+		}
+		prev = idx
+	}
+
+	// 显式钉住本次插入位置（canonical 依赖此序）。
+	policy := strings.Index(doc, `"policy_hash":`)
+	snapshot := strings.Index(doc, `"dataset_snapshot_hash":`)
+	infoSet := strings.Index(doc, `"info_set_hash":`)
+	asOf := strings.Index(doc, `"as_of":`)
+	if !(policy < snapshot && snapshot < infoSet && infoSet < asOf) {
+		t.Fatalf("插入位置必须满足 policy_hash < dataset_snapshot_hash < info_set_hash < as_of，实际 %d/%d/%d/%d：%s",
+			policy, snapshot, infoSet, asOf, doc)
 	}
 }
 

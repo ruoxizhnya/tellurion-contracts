@@ -582,7 +582,7 @@ portfolio/LegSideSell LegSide
 portfolio/OrderLeg struct{Symbol string; Side LegSide; DeltaWeight float64; ToWeight float64}
 portfolio/PortfolioPolicy struct{PolicyID string; Version string; WeightRule WeightRule; ScoreTransform ScoreTransform; MaxPositions int; MinCashRatio float64; MaxSingleWeight float64; TopN int; MaxTopNWeight float64; SectorCap *float64; VolTarget *float64; BufferBand float64; MaxTurnover float64; CostAware bool; Fallback FallbackMode; ContentHash string}
 portfolio/PortfolioPolicy.Validate() error
-portfolio/RebalanceDecision struct{DecisionID string; RunID string; DefinitionHash string; PolicyHash string; AsOf string; FromPortfolioHash string; TargetPortfolioHash string; Orders []OrderLeg; Reasons []LegReason; Rejected []RiskRejection; EstCost float64; EstTurnover float64; FailureReason FailureReason; ContentHash string}
+portfolio/RebalanceDecision struct{DecisionID string; RunID string; DefinitionHash string; PolicyHash string; DatasetSnapshotHash string; InfoSetHash string; AsOf string; FromPortfolioHash string; TargetPortfolioHash string; Orders []OrderLeg; Reasons []LegReason; Rejected []RiskRejection; EstCost float64; EstTurnover float64; FailureReason FailureReason; ContentHash string}
 portfolio/RebalanceDecision.Validate() error
 portfolio/RiskRejection struct{LegIndex int; Gate string; Reason string}
 portfolio/ScoreTransform string
