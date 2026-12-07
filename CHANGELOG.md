@@ -7,7 +7,100 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.27.0` 已记录在下面一节。
+无未发版改动：`v0.28.0` 已记录在下面一节。
+
+## [v0.28.0] - 2026-12-07
+
+> **状态：已发版**。`main` 与 annotated tag `v0.28.0` 已推送；下游可
+> `go get github.com/ruoxizhnya/tellurion-contracts@v0.28.0`
+> （只需其中一个包的按子包分别取）。
+
+MINOR 变更（**纯加法**，无破坏性变更）：**V3 M2 T1b —— 复核声明（`review/`）、前瞻 Paper
+（`forwardpaper/`）、冠军冻结节（`frozen/`）三个纯形状包**。设计真相：
+`tellurion-docs:docs/design/v3-0-m2-implementation-design.md` §3.3 / §3.4 / §3.5 / §4。
+
+### 新增（纯加法，导出面 804 → 848，+44）
+
+**`review/`（18 个导出符号）**：`Chain`（`investment` / `technical`）+ `Role`
+（`reviewer` / `approver`）+ `Decision`（`approved` / `rejected` / `challenged` /
+`incomplete`）三个词表与各自 `Valid()`；`Attestation`（12 字段）+ `Validate` /
+`ComputeReviewID`；包级 `ComputeReviewID`。
+
+- `review_id` = **32 位小写 hex**，域标签 `tellurion.review.attestation_id/v1`，
+  canonical 字段序**字母序** `chain, decision, decided_at, definition_hash,
+  evidence_id, reviewer, role`；`reason` / `report_*` / `challenge_refs` **不进身份**。
+- `Validate` 的耦合：`approved` / `rejected` 必须带 `report_ref`（含 `://`）+ `report_hash`
+  （64 hex）；`challenged` 必须带 ≥1 个挑战坐标（`://`、去重升序）且**不得**被其他决策夹带；
+  `reason` 仅 `approved` 可空；`decided_at` 必须 RFC3339 UTC 秒级 `Z`。
+- **不做角色分离判定**（三者不得同人）——那是 T3 / T4 的准入职责。
+
+**`forwardpaper/`（22 个导出符号）**：`State` 5 值 + `StopKind` 6 值 + `StopCondition`
++ `Validate`、`Spec`（15 字段）+ `Validate` / `ComputeSpecHash`、`RunRecord` + `Validate`。
+
+- `spec_hash` = 64 位小写 hex，域标签 `tellurion.forwardpaper.spec/v1`，canonical
+  字段序 = 结构体声明序（不含 `spec_hash` 自身），`stop_conditions` 按 `kind`
+  **升序排副本**（集合语义：书写顺序不改变指纹，且不改调用方切片）。
+- 阈值量纲：`max_drawdown` / `tracking_error` / `cost_drift` ∈ (0,1]；
+  `data_gap_days` / `max_calendar_days` ≥ 1 且整数（`math.Trunc == v`）；
+  `manual` 必须为 0。NaN / Inf 一律拒。
+- `start_date <= end_date`（`YYYY-MM-DD`）；`registered_at` RFC3339 UTC 秒级 `Z`；
+  9 项身份与引用非空；`definition_hash` 64 hex。
+- `RunRecord.Validate`：`state` 五值、`trading_day` 为 `YYYY-MM-DD`、`paper_id` 非空、
+  `filled >= 0`；`stopped` / `completed` / `aborted` 必须带 `error_code` 或
+  `error_message`（停止条件触发允许 `error_code="stop_condition"`）。
+- **不实现日循环 / 幂等 / 回退**（归 orchestration T7 / core T8）。
+
+**`frozen/`（4 个导出符号）**：`Champion`（11 字段）+ `Validate` / `ComputeSetHash`、
+`ComputeFreezeID`。
+
+- `set_hash` = 64 位小写 hex，域标签 `tellurion.champion.frozen_set/v1`，canonical
+  **字母序** `approved_at, approved_by, artifact_hash, definition_hash, evidence_hash,
+  evidence_id, protocol_ref, review_refs, version_hash`（不含 `set_hash` 自身）；
+  `review_refs` 排副本。
+- `freeze_id` = 32 位小写 hex，域标签 `tellurion.champion.freeze_id/v1`，字段序
+  `approved_at, approved_by, set_hash`。
+- `review_refs` **≥ 2**、每项 `scheme://`、去重升序（投资 + 技术两份复核）；
+  `definition_hash` / `artifact_hash` / `version_hash` / `evidence_hash` 64 hex、
+  `evidence_id` 32 hex；`approved_at` RFC3339 UTC 秒级 `Z`。
+- **不做冻结期写入拒绝与解冻审计**（归 strategy T4）。
+
+### 守卫 / 基线
+
+- `conformance`：三包结构体登记为 wire 根（`review.Attestation` /
+  `forwardpaper.Spec` / `forwardpaper.RunRecord` / `frozen.Champion`），
+  `forwardpaper.StopCondition.Threshold` 与 `forwardpaper.RunRecord.Filled` 登记为
+  必填数值字段（`manual` 的 0 / 当日零成交是合法取值）；三个包进全仓 AST 审计清单。
+- `docs/api-surface.txt`：**+44 行、既有行零改动**（793 → 837 行）。
+
+### 测试
+
+- `review/attestation_test.go`：2 条 golden（手写 canonical 串复算，期望 hex 写死）；
+  非法链 / 角色 / 决策各两条；`approved` 缺 `report_ref` / `report_hash` / 裸坐标；
+  `rejected` 空理由；`challenged` 空 refs / 裸坐标 / 未升序 / 重复；`approved` 夹带挑战坐标；
+  `incomplete` 空理由与「可空报告」正例；身份与时刻口径 8 条；`review_id` 自报不一致。
+- `forwardpaper/spec_test.go`：spec golden（停止条件书写顺序与编码顺序相反，证明集合语义）；
+  排序不改原切片；六类阈值边界 17 条；spec 形状 15 条（含日期窗口反向、`spec_hash` 不匹配）；
+  `RunRecord` 正例 4 条 + 反例 8 条。
+- `frozen/champion_test.go`：`set_hash` + `freeze_id` golden；排序不改原切片；
+  `review_refs < 2` / 裸坐标 / 未升序 / 重复；身份与时刻口径；`set_hash` / `freeze_id` 不匹配。
+
+### 破坏验证（3 条，改坏 → 指定用例红 → 逐字节还原 → 复绿）
+
+1. `review.Validate` 去掉 `approved` / `rejected` 的 `report_ref` 必填 ⇒
+   `TestAttestationValidateRejectsMissingReport/approved_缺report_ref` 红；
+2. `StopCondition.Validate` 放开 `max_drawdown` 的 `threshold > 0` 下限 ⇒
+   `TestStopConditionValidateThresholds/max_drawdown_零` 红；
+3. `ComputeSetHash` 把 `definition_hash` 与 `evidence_hash` 换位 ⇒
+   `TestChampionGolden` 红（手工 canonical 串与复算值不符）。
+
+### 验收
+
+`go build ./...` / `go vet ./...` / `go test ./... -count=1 -p 1` 全 0；`gofmt -l .` 无输出；
+四道 `tools/check_*` 全绿；仓外 `go get @v0.28.0` 实测成功。
+
+### 下游
+
+纯加法、旧符号签名零改动：orchestration T7 / strategy T4 按需升 pin；其余仓旧 pin 不受影响。
 
 ## [v0.27.0] - 2026-12-07
 

@@ -565,6 +565,32 @@ fees/DefaultTransferFeeRate = 0.00001
 fees/FixedSlippageRate = 0.001
 fees/StampTaxCutDate = time.Date(2023, 8, 28, 0, 0, 0, 0, time.UTC)
 fees/StampTaxRateFor(time.Time, float64, float64) float64
+forwardpaper/RunRecord struct{PaperID string; TradingDay string; State State; RunID string; DecisionID string; Filled int; ErrorCode string; ErrorMessage string}
+forwardpaper/RunRecord.Validate() error
+forwardpaper/Spec struct{PaperID string; DefinitionHash string; ProtocolRef string; AccountID string; UniverseRef string; StartDate string; EndDate string; CalendarRef string; CostModelRef string; RiskPolicyRef string; BaselineRef string; StopConditions []StopCondition; RegisteredBy string; RegisteredAt string; SpecHash string}
+forwardpaper/Spec.ComputeSpecHash() (string, error)
+forwardpaper/Spec.Validate() error
+forwardpaper/State string
+forwardpaper/State.Valid() bool
+forwardpaper/StateAborted State
+forwardpaper/StateCompleted State
+forwardpaper/StateRegistered State
+forwardpaper/StateRunning State
+forwardpaper/StateStopped State
+forwardpaper/StopCondition struct{Kind StopKind; Threshold float64; Note string}
+forwardpaper/StopCondition.Validate() error
+forwardpaper/StopCostDrift StopKind
+forwardpaper/StopDataGapDays StopKind
+forwardpaper/StopKind string
+forwardpaper/StopKind.Valid() bool
+forwardpaper/StopManual StopKind
+forwardpaper/StopMaxCalendarDays StopKind
+forwardpaper/StopMaxDrawdown StopKind
+forwardpaper/StopTrackingError StopKind
+frozen/Champion struct{FreezeID string; DefinitionHash string; ArtifactHash string; VersionHash string; ProtocolRef string; EvidenceID string; EvidenceHash string; ReviewRefs []string; ApprovedBy string; ApprovedAt string; SetHash string}
+frozen/Champion.ComputeSetHash() (string, error)
+frozen/Champion.Validate() error
+frozen/ComputeFreezeID(string, string, string) (string, error)
 portfolio/FailureReason string
 portfolio/FailureReason.Valid() bool
 portfolio/FailureReasonEmptyTarget FailureReason
@@ -705,6 +731,24 @@ research/UniverseSpec.Hash() (string, error)
 research/UniverseSpec.Validate() error
 research/VersionV1 = "v1"
 research/WFAPlan struct{TrainDays int; TestDays int; StepDays int; MinTrainDays int}
+review/Attestation struct{ReviewID string; Chain Chain; DefinitionHash string; EvidenceID string; Reviewer string; Role Role; Decision Decision; Reason string; ReportRef string; ReportHash string; ChallengeRefs []string; DecidedAt string}
+review/Attestation.ComputeReviewID() (string, error)
+review/Attestation.Validate() error
+review/Chain string
+review/Chain.Valid() bool
+review/ChainInvestment Chain
+review/ChainTechnical Chain
+review/ComputeReviewID(Chain, string, string, string, Role, Decision, string) (string, error)
+review/Decision string
+review/Decision.Valid() bool
+review/DecisionApproved Decision
+review/DecisionChallenged Decision
+review/DecisionIncomplete Decision
+review/DecisionRejected Decision
+review/Role string
+review/Role.Valid() bool
+review/RoleApprover Role
+review/RoleReviewer Role
 risk/BlacklistEntry struct{Symbol string; Reason string; Source string; AnnounceTime time.Time; EffectiveFrom time.Time; ExpiresAt time.Time; Severity string; Reviewer string; Status string}
 risk/BlacklistList struct{ListID string; Entries []BlacklistEntry}
 risk/BlacklistList.Hash() (string, error)

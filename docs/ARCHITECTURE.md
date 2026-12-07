@@ -29,6 +29,9 @@ verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节�
   shadow/     影子对照五项口径锁：Spec / Caliber / Turnover（✅ 2026-12-01 下沉，10 个导出符号）
   research/   V3 M0 研究协议：四对象 + refs/context + Scalar/WFAPlan + canonical/hash + 严格解码（✅ 2026-12-06 新建，76 个导出符号）
   promotion/  V3 M2 晋级阶梯：Stage 8 级 + LadderVersion + Stages/Valid/Rank/Next/Prev + Transition/ContentHash（✅ 2026-12-07 新建，18 个导出符号）
+  review/     V3 M2 双重复核声明：Chain/Role/Decision 三词表 + Attestation/Validate/ComputeReviewID（✅ 2026-12-07 新建，18 个导出符号）
+  forwardpaper/  V3 M2 前瞻 Paper：State/StopKind 词表 + StopCondition + Spec/ComputeSpecHash + RunRecord（✅ 2026-12-07 新建，22 个导出符号）
+  frozen/     V3 M2 冠军冻结节：Champion/Validate/ComputeSetHash + ComputeFreezeID（✅ 2026-12-07 新建，4 个导出符号）
   fees/       费率 / 滑点 / 成本模型的**定义**（算钱留在 core）
 ```
 
@@ -53,6 +56,9 @@ verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节�
 | `fees/` | 成本模型的形状 | 不算钱（成交额 × 费率、最低佣金兜底在 core 的 tracker / mock_trader；本包实测零算术，见 `docs/API.md` §8 #3 的裁决依据） |
 | `research/` | V3 M0 研究协议的纯形状：`ResearchSpec` / `UniverseSpec` / `LabelSpec` / `ResearchProtocol` + `ProtocolRef` / `ResearchContext` + `Scalar` / `WFAPlan` + 冻结词表 + 严格 `Validate` / `Parse*` + 五条域标签 canonical/hash | 零 I/O、零时钟、零存储；**不复制**切窗 / 锁档 / purge-embargo / 指标 / 证据账算法；不做 refs 解析、trial attempt 计数、HTTP API；M0 只允许 `retrospective_replay` + `research_only` + `pit_assertion=not_asserted`（见 `docs/API.md` §5.12） |
 | `promotion/` | V3 M2 晋级阶梯的纯形状：`Stage` 8 级闭集 + `LadderVersion` + `Stages` / `Valid` / `Rank` / `Next` / `Prev`（只相邻一步）+ `Transition` + `Validate` / `ContentHash` | 零 I/O、零时钟、零存储；**不判准入**（哪一级需要哪些证据、谁批准、回退审计归 orchestration T3）；`Validate` 只判 `from != to` 与字段自洽，不判相邻性（由 `Next`/`Prev` 表达给调用方）；不落账本 DDL（见 `docs/API.md` `promotion/` 节） |
+| `review/` | V3 M2 双重复核声明的纯形状：`Chain` / `Role` / `Decision` 三词表 + `Attestation` + `Validate` / `ComputeReviewID`（声明身份 32 hex，字母序 canonical） | 零 I/O、零时钟、零存储；**不做角色分离判定**（投资 / 技术 / 批准三者不得同人归 T3 / T4）；`Validate` 只判词表与「决策 ↔ 报告 / 理由 / 挑战坐标」耦合，不判准入、不判「第几条声明生效」；不落 `run.promotion_reviews` DDL（见 `docs/API.md` `review/` 节） |
+| `forwardpaper/` | V3 M2 前瞻 Paper 的纯形状：`State` / `StopKind` 词表 + `StopCondition` + `Validate`、`Spec` + `Validate` / `ComputeSpecHash`、`RunRecord` + `Validate` | 零 I/O、零时钟、零存储；**不实现日循环**（按日调度 / `(paper_id, trading_day)` 幂等 / 停止只触发一次 / 回退 shadow 归 T7 / T8）；`Spec.Validate` 只判预注册是否填齐与阈值量纲，不判策略资格；不落 `forward_paper_*` DDL（见 `docs/API.md` `forwardpaper/` 节） |
+| `frozen/` | V3 M2 冠军冻结点的纯形状：`Champion` + `Validate` / `ComputeSetHash` + `ComputeFreezeID`（`set_hash` 64 hex 字母序、`freeze_id` 32 hex） | 零 I/O、零时钟、零存储；**不做冻结期写入拒绝与解冻审计**（归 strategy T4，需存储状态）；`review_refs` 只判 ≥ 2 与坐标形态，不判两份报告是否覆盖投资 / 技术两链（归 T4）；不落 `frozen_champions` DDL（见 `docs/API.md` `frozen/` 节） |
 
 ## 4. 三份契约（功能的边界就在这三份文件里）
 
@@ -100,6 +106,7 @@ tellurion-contracts
 | CT-05 | `broker/` 新包（订单 / 成交 / 账户 wire 形状 + 三词表；材料 §3 窗口期收编） | 🔶 契约侧已落（2026-11-07，本地 tag `v0.9.0`，**未 push**）：导出面 427 → 458，冻结基线 417 → 448 行；**下游腿未做**——broker 删本地形状改引本包待 tag 推远端，判据是报文快照逐字节一致 |
 | V3 M0-01 | `research/` 新包（研究协议四对象 + refs/context + canonical/hash + 严格解码；M0 只允许 retrospective_replay + research_only） | ✅ 已落（2026-12-06，`v0.25.0` + PATCH `v0.25.1` 已打标并 push）：导出面 630 → 706，冻结基线 619 → 695 行；四条护栏与全量 build/vet/test 全 0；下游四路（data / analytics / orchestration / agent）并行接线中，本仓**不改消费者 pin** |
 | V3 M2 T1a | `evidence/` 扩 bundle 类目与聚合形状（`BundleClasses` 7 类 / `Coverage` / `TrialCounts` / `Bundle` + `ComputeContentHash` / `ComputeEvidenceID`）+ 新包 `promotion/`（`Stage` 8 级 + `Transition`，只判形状不判准入） | ✅ 已落（2026-12-07，`v0.27.0` 已打标并 push）：导出面 770 → 804（+34，纯加法），冻结基线 759 → 793 行（`api-surface.txt` 既有一行未改）；**兼容护栏**：`Pack.Validate` 仍只收 run 级原四类；四条护栏与全量 build/vet/test 全 0；下游 orchestration T2/T3 按需升 pin，其余仓旧 pin 不受影响 |
+| V3 M2 T1b | 三个新包：`review/`（`Chain` / `Role` / `Decision` + `Attestation`，只判形状不判角色分离）、`forwardpaper/`（`State` / `StopKind` + `StopCondition` + `Spec` + `ComputeSpecHash` + `RunRecord`，不实现日循环）、`frozen/`（`Champion` + `ComputeSetHash` + `ComputeFreezeID`，不做冻结期写入 / 解冻审计） | ✅ 已落（2026-12-07，`v0.28.0` 已打标并 push）：导出面 804 → 848（+44，纯加法），冻结基线 793 → 837 行（既有行零改动）；`conformance` 三包结构体登记为 wire 根 + `StopCondition.Threshold` / `RunRecord.Filled` 登记为必填；三条破坏验证（report_ref 必填 / max_drawdown=0 / `ComputeSetHash` 字段序）改坏即红、还原复绿；四道护栏与全量 build/vet/test 全 0 |
 
 ## 9. v2.0 目标增量（目标，非现状）
 
