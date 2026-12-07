@@ -35,9 +35,9 @@ func TestPurgeEmbargoSpec_FourStates(t *testing.T) {
 
 	bad := map[string]run.PurgeEmbargoSpec{
 		"两项皆 0（等于没有隔离带）": {},
-		"purge 为负":         {PurgeDays: -1, EmbargoDays: 2},
-		"embargo 为负":       {PurgeDays: 2, EmbargoDays: -1},
-		"两项皆负":            {PurgeDays: -2, EmbargoDays: -3},
+		"purge 为负":       {PurgeDays: -1, EmbargoDays: 2},
+		"embargo 为负":     {PurgeDays: 2, EmbargoDays: -1},
+		"两项皆负":           {PurgeDays: -2, EmbargoDays: -3},
 	}
 	for name, s := range bad {
 		if err := s.Validate(); err == nil {

@@ -145,8 +145,8 @@ func TestBlacklistListHash_ContentSensitive(t *testing.T) {
 		"有效期挪一天":        func(l *BlacklistList) { l.Entries[0].ExpiresAt = l.Entries[0].ExpiresAt.AddDate(0, 0, 1) },
 		"severity 去掉":   func(l *BlacklistList) { l.Entries[1].Severity = "" },
 		"reviewer 改为空串": func(l *BlacklistList) { l.Entries[1].Reviewer = "" },
-		"状态改 removed":    func(l *BlacklistList) { l.Entries[0].Status = BlacklistStatusRemoved },
-		"减一条":            func(l *BlacklistList) { l.Entries = l.Entries[:1] },
+		"状态改 removed":   func(l *BlacklistList) { l.Entries[0].Status = BlacklistStatusRemoved },
+		"减一条":           func(l *BlacklistList) { l.Entries = l.Entries[:1] },
 	}
 	for name, mutate := range mutations {
 		t.Run(name, func(t *testing.T) {

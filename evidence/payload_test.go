@@ -12,18 +12,18 @@ import (
 
 func validShadowPayload() ShadowComparisonPayload {
 	return ShadowComparisonPayload{
-		CandidateRunID:      "run-candidate",
-		BaselineRunID:       "run-baseline",
-		BaselineRunSpecHash: "sha256:baseline",
-		ShadowSpecHash:      "sha256:shadow-spec",
+		CandidateRunID:       "run-candidate",
+		BaselineRunID:        "run-baseline",
+		BaselineRunSpecHash:  "sha256:baseline",
+		ShadowSpecHash:       "sha256:shadow-spec",
 		CandidateVersionHash: "sha256:candidate-version",
 		BaselineVersionHash:  "sha256:baseline-version",
-		ReportRef:           "analytics://shadow-reports/reg-1",
-		ReportHash:          strings.Repeat("a", 64),
-		Basis:               BasisOutOfSample,
-		Complete:            true,
-		MetricsTotal:        5,
-		MetricsFailed:       1,
+		ReportRef:            "analytics://shadow-reports/reg-1",
+		ReportHash:           strings.Repeat("a", 64),
+		Basis:                BasisOutOfSample,
+		Complete:             true,
+		MetricsTotal:         5,
+		MetricsFailed:        1,
 	}
 }
 
