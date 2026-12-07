@@ -1,41 +1,26 @@
 package research
 
-// canonical.go 是研究协议的 canonical bytes 与版本化域标签 hash 的唯一实现。
+// canonical.go 只保留本包**自己的**东西：五个研究域标签，以及通往共享字节
+// 原语包 `canonical/` 的薄封装。
 //
-// 口径（设计 §3）：
+// 字节规则（字段序以外的一切）**只有一份实现**，住在 `canonical/`：
 //
 //	content_hash = lower_hex(sha256(domain_tag + "\n" + canonical_bytes))
 //
-// canonical_bytes 是**固定字段序、无空白**的 JSON 对象：
+// 这里没有任何编码算法：canonObject / canonString / canonFloat / canonInt /
+// canonStrings / canonInts / canonObjectArray / hashCanonical / sortStringsCopy /
+// sortInt64Copy 一律委托 `canonical`，语义与报错文本保持不变（错误一律包进
+// ErrInvalidSpec，调用方仍可用 `errors.Is(err, research.ErrInvalidSpec)` 判定）。
 //
-//   - UTF-8、无 BOM、只允许 `\n`（本文件不写换行，字符串内的换行按 JSON 转义）；
-//   - 对象字段按结构体声明顺序写出，不依赖 map 遍历序；
-//   - 字符串按 JSON 标准转义，不做 HTML 转义（`<`/`>`/`&` 原样）；
-//   - 数字只允许整数 / 十进制定点：浮点用 `strconv.FormatFloat(…, 'f', -1, 64)`，
-//     禁止科学计数法；NaN/Inf 在 Validate 阶段已拒；
-//   - 数组排序逐字段定义：Symbols / CounterHypotheses / ForbiddenScope /
-//     PrimaryMetrics / SecondaryMetrics / RandomSeeds / ParameterSpace 键升序，
-//     其余数组保持声明顺序；
-//   - 日期固定 `YYYY-MM-DD`，时间戳固定 RFC3339 UTC（`Z` 结尾）；
-//   - 可空字段统一写 `null`（指针 nil），不省略键。
-//
-// 编码只在这里做一次；任何消费仓若自己手写 canonical，就会在第一次排序差异时
-// 产出两个都「看着合理」的 hash。
+// 域标签逐字节冻结。换标签 = 换 hash 语义 = 新版本；同一字节在不同对象下因
+// 域标签不同而必得不同 hash，禁止跨对象复用。
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"sort"
-	"strconv"
-	"strings"
+
+	"github.com/ruoxizhnya/tellurion-contracts/canonical"
 )
 
-// 域标签，逐字节冻结。换标签 = 换 hash 语义 = 新版本。
-//
-// 同一字节在不同对象下因域标签不同而必得不同 hash；禁止跨对象复用。
 const (
 	// DomainResearchSpecHash 是 ResearchSpec.content_hash 的域标签。
 	DomainResearchSpecHash = "tellurion.research.research_spec/v1"
@@ -61,109 +46,62 @@ type canonField struct {
 	value string
 }
 
-// canonObject 按声明顺序拼出无空白 JSON 对象。
+// canonObject 按声明顺序拼出无空白 JSON 对象（编码本身委托 canonical.Object）。
 func canonObject(fields []canonField) string {
-	var b strings.Builder
-	b.WriteByte('{')
+	shared := make([]canonical.Field, len(fields))
 	for i, f := range fields {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteByte('"')
-		b.WriteString(f.key)
-		b.WriteString(`":`)
-		b.WriteString(f.value)
+		shared[i] = canonical.Field{Key: f.key, Value: f.value}
 	}
-	b.WriteByte('}')
-	return b.String()
+	return canonical.Object(shared)
 }
 
 // canonString 是 JSON 字符串编码：标准转义、不做 HTML 转义。
 func canonString(s string) (string, error) {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(s); err != nil {
+	out, err := canonical.String(s)
+	if err != nil {
 		return "", fmt.Errorf("%w: 字符串无法编码：%v", ErrInvalidSpec, err)
 	}
-	out := buf.String()
-	// Encoder.Encode 在末尾写一个换行；canonical 不允许任何多余空白。
-	return strings.TrimSuffix(out, "\n"), nil
+	return out, nil
 }
 
 // canonStrings 编码字符串数组；调用方负责先排序/去重（本函数不排序）。
 func canonStrings(values []string) (string, error) {
-	var b strings.Builder
-	b.WriteByte('[')
-	for i, v := range values {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		enc, err := canonString(v)
-		if err != nil {
-			return "", err
-		}
-		b.WriteString(enc)
+	out, err := canonical.StringArray(values)
+	if err != nil {
+		return "", fmt.Errorf("%w: 字符串数组无法编码：%v", ErrInvalidSpec, err)
 	}
-	b.WriteByte(']')
-	return b.String(), nil
+	return out, nil
 }
 
 // canonInts 编码整数数组；调用方负责先排序。
-func canonInts(values []int64) string {
-	var b strings.Builder
-	b.WriteByte('[')
-	for i, v := range values {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteString(strconv.FormatInt(v, 10))
-	}
-	b.WriteByte(']')
-	return b.String()
-}
+func canonInts(values []int64) string { return canonical.IntArray(values) }
 
-// canonFloat 编码有限浮点：只允许十进制定点，最多 6 位小数；-0 归一为 0。
-//
-// 越界（NaN/Inf、超过 6 位小数）返回错误而不是取整：静默四舍五入会让
-// 两个不同的冻结值落成同一个 hash。
+// canonFloat 编码有限浮点：定点、最多 6 位小数、`-0` 归一为 `0`，超出即拒。
 func canonFloat(v float64) (string, error) {
-	return canonicalNumber(v)
+	out, err := canonical.Float(v)
+	if err != nil {
+		return "", fmt.Errorf("%w: 数字 %v 不满足 canonical 口径（最多 6 位小数、超出即拒、不四舍五入）：%v",
+			ErrInvalidSpec, v, err)
+	}
+	return out, nil
 }
 
-// canonInt 编码整数。
-func canonInt(v int) string { return strconv.Itoa(v) }
+// canonInt 编码单个整数：委托 canonical.IntArray 的唯一编码实现（去掉数组括号）。
+func canonInt(v int) string {
+	encoded := canonical.IntArray([]int64{int64(v)})
+	return encoded[1 : len(encoded)-1]
+}
 
 // canonObjectArray 把已经编码好的对象串拼成数组。
-func canonObjectArray(objects []string) string {
-	var b strings.Builder
-	b.WriteByte('[')
-	for i, obj := range objects {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteString(obj)
-	}
-	b.WriteByte(']')
-	return b.String()
-}
+func canonObjectArray(objects []string) string { return canonical.ObjectArray(objects) }
 
 // hashCanonical 按域标签派生 content_hash。
-func hashCanonical(domainTag string, canonical []byte) string {
-	sum := sha256.Sum256([]byte(domainTag + "\n" + string(canonical)))
-	return hex.EncodeToString(sum[:])
+func hashCanonical(domainTag string, canonicalBytes []byte) string {
+	return canonical.Hash(domainTag, canonicalBytes)
 }
 
 // sortStringsCopy 返回升序副本，不修改调用方切片。
-func sortStringsCopy(values []string) []string {
-	out := append([]string(nil), values...)
-	sort.Strings(out)
-	return out
-}
+func sortStringsCopy(values []string) []string { return canonical.SortStrings(values) }
 
 // sortInt64Copy 返回升序副本，不修改调用方切片。
-func sortInt64Copy(values []int64) []int64 {
-	out := append([]int64(nil), values...)
-	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
-	return out
-}
+func sortInt64Copy(values []int64) []int64 { return canonical.SortInt64(values) }

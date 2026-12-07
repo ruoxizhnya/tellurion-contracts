@@ -31,6 +31,18 @@ broker/Side.Valid() bool
 broker/SideBuy Side
 broker/SideSell Side
 broker/SkippedPosition struct{AccountID string; Symbol string; Quantity int; Reason string}
+canonical/ErrInvalidNumber = errors.New("canonical: 数字不符合 canonical 口径")
+canonical/Field struct{Key string; Value string}
+canonical/Float(float64) (string, error)
+canonical/Hash(string, []byte) string
+canonical/IntArray([]int64) string
+canonical/Number(float64) (string, error)
+canonical/Object([]Field) string
+canonical/ObjectArray([]string) string
+canonical/SortInt64([]int64) []int64
+canonical/SortStrings([]string) []string
+canonical/String(string) (string, error)
+canonical/StringArray([]string) (string, error)
 dataprotocol/DataTypeAnnounce = "announcements"
 dataprotocol/DataTypeCapitalFlow = "capital_flow"
 dataprotocol/DataTypeDailyBasic = "daily_basic"
@@ -537,6 +549,52 @@ fees/DefaultTransferFeeRate = 0.00001
 fees/FixedSlippageRate = 0.001
 fees/StampTaxCutDate = time.Date(2023, 8, 28, 0, 0, 0, 0, time.UTC)
 fees/StampTaxRateFor(time.Time, float64, float64) float64
+portfolio/FailureReason string
+portfolio/FailureReason.Valid() bool
+portfolio/FailureReasonEmptyTarget FailureReason
+portfolio/FailureReasonMissingDefinition FailureReason
+portfolio/FailureReasonMissingPolicy FailureReason
+portfolio/FailureReasonNoPrice FailureReason
+portfolio/FailureReasonNone FailureReason
+portfolio/FailureReasonTurnoverExceeded FailureReason
+portfolio/FailureReasonUniverseEmpty FailureReason
+portfolio/FailureReasonWeightSumExceedsOne FailureReason
+portfolio/FallbackEqualWeight FallbackMode
+portfolio/FallbackHoldCash FallbackMode
+portfolio/FallbackHoldCurrent FallbackMode
+portfolio/FallbackMode string
+portfolio/FallbackMode.Valid() bool
+portfolio/LegReason struct{Symbol string; Reason LegReasonCode}
+portfolio/LegReasonClose LegReasonCode
+portfolio/LegReasonCode string
+portfolio/LegReasonCode.Valid() bool
+portfolio/LegReasonExcludedNoPrice LegReasonCode
+portfolio/LegReasonExcludedNotInUniverse LegReasonCode
+portfolio/LegReasonExcludedRank LegReasonCode
+portfolio/LegReasonHoldInBand LegReasonCode
+portfolio/LegReasonIncrease LegReasonCode
+portfolio/LegReasonOpen LegReasonCode
+portfolio/LegReasonReduce LegReasonCode
+portfolio/LegSide string
+portfolio/LegSide.Valid() bool
+portfolio/LegSideBuy LegSide
+portfolio/LegSideSell LegSide
+portfolio/OrderLeg struct{Symbol string; Side LegSide; DeltaWeight float64; ToWeight float64}
+portfolio/PortfolioPolicy struct{PolicyID string; Version string; WeightRule WeightRule; ScoreTransform ScoreTransform; MaxPositions int; MinCashRatio float64; MaxSingleWeight float64; TopN int; MaxTopNWeight float64; SectorCap *float64; VolTarget *float64; BufferBand float64; MaxTurnover float64; CostAware bool; Fallback FallbackMode; ContentHash string}
+portfolio/PortfolioPolicy.Validate() error
+portfolio/RebalanceDecision struct{DecisionID string; RunID string; DefinitionHash string; PolicyHash string; AsOf string; FromPortfolioHash string; TargetPortfolioHash string; Orders []OrderLeg; Reasons []LegReason; Rejected []RiskRejection; EstCost float64; EstTurnover float64; FailureReason FailureReason; ContentHash string}
+portfolio/RebalanceDecision.Validate() error
+portfolio/RiskRejection struct{LegIndex int; Gate string; Reason string}
+portfolio/ScoreTransform string
+portfolio/ScoreTransform.Valid() bool
+portfolio/ScoreTransformNone ScoreTransform
+portfolio/ScoreTransformRank ScoreTransform
+portfolio/ScoreTransformZScore ScoreTransform
+portfolio/WeightRule string
+portfolio/WeightRule.Valid() bool
+portfolio/WeightRuleEqual WeightRule
+portfolio/WeightRuleRiskBudget WeightRule
+portfolio/WeightRuleScoreProportional WeightRule
 research/(*Scalar).UnmarshalJSON([]byte) error
 research/BaseRunSpec struct{Strategy string; StrategyParams map[string]Scalar; StartDate string; EndDate string; InitialCapital float64; CommissionRate float64; SlippageRate float64; FillTiming contracts.FillTiming; Seed int64}
 research/CountingRuleAttempts = "attempts"
@@ -693,3 +751,9 @@ shadow/Turnover struct{State TurnoverState; Cap *float64}
 shadow/TurnoverAttached TurnoverState
 shadow/TurnoverNotAttached TurnoverState
 shadow/TurnoverState string
+strategy/PolicyRef struct{PolicyID string; Version string; ContentHash string}
+strategy/PolicyRef.Validate() error
+strategy/SignalRef struct{FactorID string; Version string}
+strategy/StrategyDefinition struct{StrategyID string; Version string; ProtocolRef research.ProtocolRef; UniverseRef research.SpecRef; LabelRef research.SpecRef; SignalRefs []SignalRef; PortfolioRef PolicyRef; RiskPolicyRef *string; ExecutionRef string; CostModelRef string; CodeArtifactHash string; VersionHash string; ConfigHash string; DefinitionHash string}
+strategy/StrategyDefinition.Validate() error
+strategy/StrategyDefinition.ValidateSealed() error

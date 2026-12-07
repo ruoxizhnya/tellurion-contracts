@@ -11,9 +11,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
+
+	"github.com/ruoxizhnya/tellurion-contracts/canonical"
 )
 
 // scalarKind 是 Scalar 的取值种类（进程内字段，不进 wire）。
@@ -168,22 +169,25 @@ func (s *Scalar) UnmarshalJSON(raw []byte) error {
 }
 
 // canonicalNumber 把 float64 编成满足 §3.2.4 的定点文本；越界即拒（不取整）。
+//
+// 数值归一只有一份实现：委托 `canonical.Number`；本函数只负责把
+// `canonical.ErrInvalidNumber` 归到 `ErrInvalidSpec`，保持既有的 errors.Is 判定面。
 func canonicalNumber(v float64) (string, error) {
-	if math.IsNaN(v) || math.IsInf(v, 0) {
-		return "", fmt.Errorf("%w: 数字标量必须是有限数，得到 %v", ErrInvalidSpec, v)
+	out, err := canonical.Number(v)
+	if err != nil {
+		return "", fmt.Errorf("%w: 数字标量 %v 不满足 canonical 口径（有限数、最多 %d 位小数、超出即拒、不四舍五入）：%v",
+			ErrInvalidSpec, v, MaxDecimalPlaces, err)
 	}
-	if v == 0 {
-		return "0", nil
-	}
-	text := strconv.FormatFloat(v, 'f', -1, 64)
-	return normalizeDecimalText(text)
+	return out, nil
 }
 
-// normalizeDecimalText 校验并规范化十进制文本：
-//   - 禁止 `+` 前缀与 `-0`；
-//   - 禁止科学计数法；
-//   - 最多 MaxDecimalPlaces 位小数（超出即拒，不四舍五入）；
-//   - 去掉末尾 0 与前导 0（整数部分写作 0）。
+// normalizeDecimalText 校验并规范化十进制的**文本**输入（wire 解码路径）：
+//   - 文本形态纪律（禁止 `+` 前缀、科学计数法、`-0`、非数字字符）留在这一侧：
+//     它们约束的是「报文里的写法」，不是 float64 的编码规则；
+//   - 数值归一（去尾 0、去前导 0、最多 MaxDecimalPlaces 位小数、超出即拒）
+//     **只有一份实现**：委托 `canonical.Float`。
+//
+// 超出 float64 可表示范围的文本一律按非法处理（Scalar 的数字口径就是 float64）。
 func normalizeDecimalText(raw string) (string, error) {
 	if raw == "" {
 		return "", fmt.Errorf("%w: 数字标量为空", ErrInvalidSpec)
@@ -194,45 +198,23 @@ func normalizeDecimalText(raw string) (string, error) {
 	if strings.HasPrefix(raw, "+") {
 		return "", fmt.Errorf("%w: 数字标量禁止 + 前缀，得到 %q", ErrInvalidSpec, raw)
 	}
-
-	neg := strings.HasPrefix(raw, "-")
-	body := strings.TrimPrefix(raw, "-")
-	intPart := body
-	fracPart := ""
-	if idx := strings.IndexByte(body, '.'); idx >= 0 {
-		intPart, fracPart = body[:idx], body[idx+1:]
-	}
-	if intPart == "" && fracPart == "" {
-		return "", fmt.Errorf("%w: 数字标量 %q 缺少数字", ErrInvalidSpec, raw)
-	}
-	for _, part := range []string{intPart, fracPart} {
-		for i := 0; i < len(part); i++ {
-			if part[i] < '0' || part[i] > '9' {
-				return "", fmt.Errorf("%w: 数字标量 %q 含非数字字符", ErrInvalidSpec, raw)
-			}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if (c < '0' || c > '9') && c != '.' && !(i == 0 && c == '-') {
+			return "", fmt.Errorf("%w: 数字标量 %q 含非数字字符", ErrInvalidSpec, raw)
 		}
 	}
-
-	// 去掉末尾 0；全为 0 的小数部分折算为空。
-	fracPart = strings.TrimRight(fracPart, "0")
-	if len(fracPart) > MaxDecimalPlaces {
-		return "", fmt.Errorf("%w: 数字标量 %q 超过 %d 位小数（不四舍五入）", ErrInvalidSpec, raw, MaxDecimalPlaces)
+	value, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		return "", fmt.Errorf("%w: 数字标量 %q 不是十进制数", ErrInvalidSpec, raw)
 	}
-	// 去掉前导 0。
-	intPart = strings.TrimLeft(intPart, "0")
-	if intPart == "" {
-		intPart = "0"
-	}
-
-	if neg && intPart == "0" && fracPart == "" {
+	if value == 0 && strings.HasPrefix(raw, "-") {
 		return "", fmt.Errorf("%w: 数字标量禁止 -0，得到 %q", ErrInvalidSpec, raw)
 	}
-	out := intPart
-	if fracPart != "" {
-		out += "." + fracPart
-	}
-	if neg {
-		out = "-" + out
+	out, err := canonical.Float(value)
+	if err != nil {
+		return "", fmt.Errorf("%w: 数字标量 %q 不满足 canonical 数字口径（最多 %d 位小数、超出即拒、不四舍五入）：%v",
+			ErrInvalidSpec, raw, MaxDecimalPlaces, err)
 	}
 	return out, nil
 }

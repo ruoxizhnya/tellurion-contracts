@@ -1,7 +1,7 @@
 ---
 status: active
-last-verified: 2026-12-01
-verified-by: CONTRACTS-V2-V44-WINDOWLOCK（2026-12-01，`v0.24.0`：**测试窗锁的签发 / 复判载荷下沉** —— 新增 `run.PurgeEmbargoSpec`（+`Gap` / `Validate`）、`run.LockedFold`、`run.WindowParams`、`run.OOSLock`、`run.WindowLockRequest`（+`Validate`）、`run.WindowLockResponse`、`run.ParentWalkForwardRequest.PurgeEmbargo`（必填，`omitempty` ⇒ 旧报文零改动）与 `ParentWalkForwardRequest.Validate`，共 **10 个新符号（导出面 620 → 630）**；**算法仍只在 core 一份**，契约层不收切窗、不收 digest 复算；§4 `run/` 小节由「三份形状」改为「四份」；`api-surface.txt` 11 增 1 改、其余行零改动）；此前：CONTRACTS-V2-V43-EVIDENCE-PACK（2026-12-01，`v0.18.0`：新增 `evidence/` 包 21 个符号 —— `ShadowComparisonPayload` / `OOSPayload` + `Validate(runID)`，证据包三态 `Status` / `Class` / `PackItem` / `Pack`（`Pack.Validate` 拒空 items、拒同类重复、状态与字段互斥）；导出面 588 → 609、`api-surface.txt` +21 行、既有行与 hash 向量零改动；§4 新增 `evidence/` 小节）；此前：CONTRACTS-REQ-02 / AD-1…AD-11 裁决（2026-12-01，`v0.17.0`：主任逐条裁定「没填 ≠ 填了零，禁止 0=取默认」——11 条中 10 条改三态（`LimitPrice`/`AvgFillPrice`/`RiskFreeRate`/`WalkForwardParams.*`/`ParentWindows.*`/`PayDate`/`MarketCap`/`MaxDrawdownDate`/`Sentiment`/`DailyTurnoverCap`/`OutDate` 共 17 个字段），`InitialCapital` 保持必填并由 `Validate` 拒零；新增 5 个 `Validate` 方法（`OrderRequest`/`OrderState`/`BacktestRequest`/`WalkForwardParams`/`ParentWindows`）；AD-10 `daily_turnover_cap` 是 **fail-closed**（nil = 未配置 ⇒ 拒跑，禁止读成「不限」）；删除 `pendingScalarFields` 第三档，登记表变为「可选 / 必填」二选一；§5.11 重写为裁决落地表 + 逐字段 wire 影响；`api-surface.txt` 有形状变更（见 CHANGELOG v0.17.0 逐条解释），canonical hash 向量零改动）；此前：CONTRACTS-REQ-02（2026-12-01：可缺失数值/时间字段守卫 `TestWireScalarFieldsDeclared`——登记式三选一，清单外默认红；`dataprotocol.UnifiedDataPoint.VisibleAt` 改 `*time.Time`（未填写 = null，不再用 0001-01-01 冒充）；§4 一行改写 + 新增 §5.11（含 AD-1…AD-11 待裁决清单）；`api-surface.txt` 1 行形状变更，hash 向量零改动）；此前：CONTRACTS-REQ-01（2026-12-01：wire json tag 纪律 + 守卫 `TestWireStructsHaveJSONTags`——根清单 + 传递闭包 + 全仓 AST 审计 + 白名单反向核对；20 个缺 tag 结构体分级落地：`domain.ContractVersion` / `dataprotocol.UnifiedDataPoint` 补 tag，18 个内部类型进白名单；§4 两行改写 + 新增 §5.10；导出面 583 不变、`api-surface.txt` 零改动；三条反判据改坏即红）；此前：CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH（2026-12-01：`fees.DefaultSlippageRate` 0.0001 → 0.001 并改为派生自 `FixedSlippageRate`（全系统单一滑点默认）；§4 `fees/` 两行改写 + 新增 §5.9 口径表；导出面 583 不变，`api-surface.txt` 仅该行值变更；`go build/vet/test ./... -count=1` 与四道护栏全绿）；CT-06-ALIAS-EXIT（2026-11-11：删除 `domain/` 根包 6 个 market 类型别名 —— `OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental`，改用 `domain/market.*`；§4 登记区相应删 6 行、`api-surface.txt` 重生成；本仓 `go build/vet/test ./...` 与四道护栏全绿）；代码-文档对齐审计（2026-11-11：补 CT-06-B 执行结论；§6 因子族「待回收」改为已裁决；导出面 387 / 冻结基线 380 经 `check_api_surface` + `check_surface_freeze` 复核）；CT-06-A（2026-11-09：`domain.BuiltinHypothesisFor` 迁回唯一使用方 `tellurion-agent` 并删本仓导出；`domain/` 根包 107 → 106 符号 / 97 → 96 根名，迁回待办剩 60 个 core 根名；`api-surface.txt` 重生成）；CT-06 契约腿（2026-11-07：`domain/` 根名重跑取证 —— 119 根名逐一在 11 个同级仓 grep；删除 22 个 0 使用方根名 / 69 个符号（公司行为族 68 + `MarketDataProvider` 别名 1），61 个单使用方根名登记「迁回（待跨仓单）」，`CaliberRank`/`CaliberRaw` 作为封闭词表成员保留；导出面 487 → 418，冻结基线同步；§6.1 为逐名 grep 出处）；CT-03 契约腿（2026-11-07：新建 `risk/` 包 —— `Snapshot`/`SnapshotRule`/`Scope`/`RuleType` + 冻结词表 + `Snapshot.Hash()`/`Verify()`/`Clone()` + 4 个跨仓哨兵 + `DomainSnapshotHash`/`MaxParamsBytes`；编码逐字节搬运 risk 的 `SnapshotHash`，禁止换 `NewCanonical`；`Bundle`/`ParseBundle`/`ForScope` 与服务私有 7 哨兵不迁；导出面 465 → 487，冻结基线同步；固定向量与跨仓对拍腿在 `risk/snapshot_test.go`）；QT-40 X1a 契约腿（2026-10-24：新增 `dataprotocol/` 包 —— `UnifiedDataPoint` 七字段（含 `VisibleAt`）+ `ToJSON`/`DeduplicateKey` + 15 个 `DataType*` 常量；无构造器、不读时钟、不含 `Aggregator`；导出面 447 → 465，冻结基线 +18 行；§8 #4 按 (a) 先迁落定）；QT-22 契约腿（2026-10-24：`engine/provenance.go` 增 `StrategyVersionInput` 六字段 + `Hash()`/`MustHash()`，`engine/canonical.go` 增 `DomainStrategyVersionHash` = `tellurion.strategy_version_hash.v1`；集合 = `strategy_id + carrier + abi_version + scope + entry + source`，**不含** `capability`、**不含** `params_defaults`（后者若进必须升 v2）；导出面 443 → 447，冻结基线同步 +4 行）；QT-20 契约腿（2026-10-24：`BacktestRequest` 增可选 `StrategyRef`（wire 形态 = `ParseStrategyRef`/`String()` 的 `id`/`id@hash`）与 `StrategyParams`（浅层对象，嵌套键在 `ValidateRunSpec` 拒绝）；`domain.BacktestParams` 增生效参数 `Params`（对齐 core `RunMeta.Params`）；未知键清单不复制进本仓，归 core manifest（J2）；导出符号数不变 439，冻结基线 +2 行字段形状）；QT-41b ④ 错误族契约腿（2026-10-24：`ErrCompileFailed`/`ErrCompileUnavailable`/`ErrSourceTooLarge`/`ErrArtifactTooLarge` 四哨兵迁入 `engine/execution_errors.go`，名字语义不改，资产服务私有哨兵不迁；导出面 439 → 443）；QT-10 ③-① 契约腿（2026-10-23：三类执行错误哨兵 `ErrDataGap`/`ErrStrategyFault`/`ErrContractBreach` 落 `engine/execution_errors.go` + `CodeDataGapSkipped` 落 `engine/validity.go`）；QT-05 ③-① 本仓侧落码完成（`fees` 13 + `domain/market` 46 + `domain` 176 + `engine` 194 = 429 个符号当时已登记）；§8 待裁 #1（errors//abi/，ADR-0003）、#2（`*Config` 族，ADR-0002）、#3（fees 整包）均已裁决；#4（dataprotocol 时机）已登记为 X1a 待办（2026-10-22 推送回写：6 个 commit 已进 `origin/main`，该批 HEAD = `fbe9a2d`）
+last-verified: 2026-12-07
+verified-by: CONTRACTS-V3-M1-T1（2026-12-07，`v0.26.0`：**canonical 字节规则原语化 + strategy/portfolio 纯形状**（V3 M1 T1，ADR-053 D4 按字面执行）——新增导出包 `canonical/`（`Object` / `String` / `Number` / `Float` / `StringArray` / `ObjectArray` / `IntArray` / `Hash` / `SortStrings` / `SortInt64` / `Field` / `ErrInvalidNumber`，**不定义任何域标签**）、`strategy/`（`StrategyDefinition` + `Validate` / `ValidateSealed`、`SignalRef`、`PolicyRef` + `Validate`）与 `portfolio/`（`PortfolioPolicy` + `Validate`、`RebalanceDecision` + `Validate`、三族枚举 + `Valid`，共 46 符号），**导出面 706 → 770（+64）**；`research` 的 12 个编码函数改为委托 `canonical`（薄封装、语义与报错文本不变），5 条研究 golden 逐字节不变；三形状**零 hash 派生方法**（`definition_hash` / `policy_hash` / `rebalance_hash` / `portfolio_snapshot_hash` 归 strategy / core，反射钉子 `TestShapeHasNoHashMethod`）；§4 新增三节、`api-surface.txt` +64 行、既有行零改动）；此前：CONTRACTS-V2-V44-WINDOWLOCK（2026-12-01，`v0.24.0`：**测试窗锁的签发 / 复判载荷下沉** —— 新增 `run.PurgeEmbargoSpec`（+`Gap` / `Validate`）、`run.LockedFold`、`run.WindowParams`、`run.OOSLock`、`run.WindowLockRequest`（+`Validate`）、`run.WindowLockResponse`、`run.ParentWalkForwardRequest.PurgeEmbargo`（必填，`omitempty` ⇒ 旧报文零改动）与 `ParentWalkForwardRequest.Validate`，共 **10 个新符号（导出面 620 → 630）**；**算法仍只在 core 一份**，契约层不收切窗、不收 digest 复算；§4 `run/` 小节由「三份形状」改为「四份」；`api-surface.txt` 11 增 1 改、其余行零改动）；此前：CONTRACTS-V2-V43-EVIDENCE-PACK（2026-12-01，`v0.18.0`：新增 `evidence/` 包 21 个符号 —— `ShadowComparisonPayload` / `OOSPayload` + `Validate(runID)`，证据包三态 `Status` / `Class` / `PackItem` / `Pack`（`Pack.Validate` 拒空 items、拒同类重复、状态与字段互斥）；导出面 588 → 609、`api-surface.txt` +21 行、既有行与 hash 向量零改动；§4 新增 `evidence/` 小节）；此前：CONTRACTS-REQ-02 / AD-1…AD-11 裁决（2026-12-01，`v0.17.0`：主任逐条裁定「没填 ≠ 填了零，禁止 0=取默认」——11 条中 10 条改三态（`LimitPrice`/`AvgFillPrice`/`RiskFreeRate`/`WalkForwardParams.*`/`ParentWindows.*`/`PayDate`/`MarketCap`/`MaxDrawdownDate`/`Sentiment`/`DailyTurnoverCap`/`OutDate` 共 17 个字段），`InitialCapital` 保持必填并由 `Validate` 拒零；新增 5 个 `Validate` 方法（`OrderRequest`/`OrderState`/`BacktestRequest`/`WalkForwardParams`/`ParentWindows`）；AD-10 `daily_turnover_cap` 是 **fail-closed**（nil = 未配置 ⇒ 拒跑，禁止读成「不限」）；删除 `pendingScalarFields` 第三档，登记表变为「可选 / 必填」二选一；§5.11 重写为裁决落地表 + 逐字段 wire 影响；`api-surface.txt` 有形状变更（见 CHANGELOG v0.17.0 逐条解释），canonical hash 向量零改动）；此前：CONTRACTS-REQ-02（2026-12-01：可缺失数值/时间字段守卫 `TestWireScalarFieldsDeclared`——登记式三选一，清单外默认红；`dataprotocol.UnifiedDataPoint.VisibleAt` 改 `*time.Time`（未填写 = null，不再用 0001-01-01 冒充）；§4 一行改写 + 新增 §5.11（含 AD-1…AD-11 待裁决清单）；`api-surface.txt` 1 行形状变更，hash 向量零改动）；此前：CONTRACTS-REQ-01（2026-12-01：wire json tag 纪律 + 守卫 `TestWireStructsHaveJSONTags`——根清单 + 传递闭包 + 全仓 AST 审计 + 白名单反向核对；20 个缺 tag 结构体分级落地：`domain.ContractVersion` / `dataprotocol.UnifiedDataPoint` 补 tag，18 个内部类型进白名单；§4 两行改写 + 新增 §5.10；导出面 583 不变、`api-surface.txt` 零改动；三条反判据改坏即红）；此前：CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH（2026-12-01：`fees.DefaultSlippageRate` 0.0001 → 0.001 并改为派生自 `FixedSlippageRate`（全系统单一滑点默认）；§4 `fees/` 两行改写 + 新增 §5.9 口径表；导出面 583 不变，`api-surface.txt` 仅该行值变更；`go build/vet/test ./... -count=1` 与四道护栏全绿）；CT-06-ALIAS-EXIT（2026-11-11：删除 `domain/` 根包 6 个 market 类型别名 —— `OHLCV` / `Stock` / `IndexDaily` / `Split` / `Dividend` / `Fundamental`，改用 `domain/market.*`；§4 登记区相应删 6 行、`api-surface.txt` 重生成；本仓 `go build/vet/test ./...` 与四道护栏全绿）；代码-文档对齐审计（2026-11-11：补 CT-06-B 执行结论；§6 因子族「待回收」改为已裁决；导出面 387 / 冻结基线 380 经 `check_api_surface` + `check_surface_freeze` 复核）；CT-06-A（2026-11-09：`domain.BuiltinHypothesisFor` 迁回唯一使用方 `tellurion-agent` 并删本仓导出；`domain/` 根包 107 → 106 符号 / 97 → 96 根名，迁回待办剩 60 个 core 根名；`api-surface.txt` 重生成）；CT-06 契约腿（2026-11-07：`domain/` 根名重跑取证 —— 119 根名逐一在 11 个同级仓 grep；删除 22 个 0 使用方根名 / 69 个符号（公司行为族 68 + `MarketDataProvider` 别名 1），61 个单使用方根名登记「迁回（待跨仓单）」，`CaliberRank`/`CaliberRaw` 作为封闭词表成员保留；导出面 487 → 418，冻结基线同步；§6.1 为逐名 grep 出处）；CT-03 契约腿（2026-11-07：新建 `risk/` 包 —— `Snapshot`/`SnapshotRule`/`Scope`/`RuleType` + 冻结词表 + `Snapshot.Hash()`/`Verify()`/`Clone()` + 4 个跨仓哨兵 + `DomainSnapshotHash`/`MaxParamsBytes`；编码逐字节搬运 risk 的 `SnapshotHash`，禁止换 `NewCanonical`；`Bundle`/`ParseBundle`/`ForScope` 与服务私有 7 哨兵不迁；导出面 465 → 487，冻结基线同步；固定向量与跨仓对拍腿在 `risk/snapshot_test.go`）；QT-40 X1a 契约腿（2026-10-24：新增 `dataprotocol/` 包 —— `UnifiedDataPoint` 七字段（含 `VisibleAt`）+ `ToJSON`/`DeduplicateKey` + 15 个 `DataType*` 常量；无构造器、不读时钟、不含 `Aggregator`；导出面 447 → 465，冻结基线 +18 行；§8 #4 按 (a) 先迁落定）；QT-22 契约腿（2026-10-24：`engine/provenance.go` 增 `StrategyVersionInput` 六字段 + `Hash()`/`MustHash()`，`engine/canonical.go` 增 `DomainStrategyVersionHash` = `tellurion.strategy_version_hash.v1`；集合 = `strategy_id + carrier + abi_version + scope + entry + source`，**不含** `capability`、**不含** `params_defaults`（后者若进必须升 v2）；导出面 443 → 447，冻结基线同步 +4 行）；QT-20 契约腿（2026-10-24：`BacktestRequest` 增可选 `StrategyRef`（wire 形态 = `ParseStrategyRef`/`String()` 的 `id`/`id@hash`）与 `StrategyParams`（浅层对象，嵌套键在 `ValidateRunSpec` 拒绝）；`domain.BacktestParams` 增生效参数 `Params`（对齐 core `RunMeta.Params`）；未知键清单不复制进本仓，归 core manifest（J2）；导出符号数不变 439，冻结基线 +2 行字段形状）；QT-41b ④ 错误族契约腿（2026-10-24：`ErrCompileFailed`/`ErrCompileUnavailable`/`ErrSourceTooLarge`/`ErrArtifactTooLarge` 四哨兵迁入 `engine/execution_errors.go`，名字语义不改，资产服务私有哨兵不迁；导出面 439 → 443）；QT-10 ③-① 契约腿（2026-10-23：三类执行错误哨兵 `ErrDataGap`/`ErrStrategyFault`/`ErrContractBreach` 落 `engine/execution_errors.go` + `CodeDataGapSkipped` 落 `engine/validity.go`）；QT-05 ③-① 本仓侧落码完成（`fees` 13 + `domain/market` 46 + `domain` 176 + `engine` 194 = 429 个符号当时已登记）；§8 待裁 #1（errors//abi/，ADR-0003）、#2（`*Config` 族，ADR-0002）、#3（fees 整包）均已裁决；#4（dataprotocol 时机）已登记为 X1a 待办（2026-10-22 推送回写：6 个 commit 已进 `origin/main`，该批 HEAD = `fbe9a2d`）
 ---
 
 # API — 导出面规格（本仓有哪些符号、各自稳不稳定、错了怎么判）
@@ -1004,6 +1004,101 @@ go run ./tools/check_surface_freeze -update # 重生成冻结基线（改签名/
 | `ParseResearchProtocol` | func | stable | 同上 |
 | `ParseProtocolRef` | func | stable | 严格解码 + 三元组形状校验 |
 | `ParseResearchContext` | func | stable | 严格解码 + 坐标形状校验 |
+
+### `canonical/` — 包 `canonical`（跨仓共享的 canonical 字节原语；2026-12-07 新建，`v0.26.0`）
+
+> **只有字节原语，没有业务算法**（ADR-053 D4 的裁定正文见 V3 M1 设计 §3.4）：
+> `definition_hash` 的字段集合 / 域标签 / 派生归 strategy 仓；`policy_hash` /
+> `rebalance_hash` / `portfolio_snapshot_hash` 归 core。本包**不定义任何域标签**。
+> `research/` 的编码函数全部改为委托本包（薄封装、语义与报错文本不变），
+> 5 条研究 golden 逐字节不变。
+
+| 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
+|---|---|---|---|
+| `ErrInvalidNumber` | var | stable | `canonical: 数字不符合 canonical 口径`：NaN / Inf / 科学计数法 / 超过 6 位小数；`errors.Is` 可判 |
+| `Field` | struct | stable | 已编码字段 `{Key, Value string}`；Key 由调用方保证是 `[a-z0-9_]`，本包**不转义 Key** |
+| `Object` | func | stable | `Object([]Field) string`：按传入顺序拼无空白 JSON 对象（`{}` / `{"k":v,...}`） |
+| `String` | func | stable | JSON 标准转义 + `SetEscapeHTML(false)` + 去掉 Encode 尾换行（`<`/`>`/`&` 原样） |
+| `Number` | func | stable | 有限浮点 → 十进制定点；≤6 位小数（**超出报错、不四舍五入**）、`-0` → `"0"`、禁科学计数法 |
+| `Float` | func | stable | `Number` 的别名（`research` 里 `canonFloat` 的语义），同错同字节 |
+| `StringArray` | func | stable | 字符串数组编码；**不排序**（排序责任在调用方） |
+| `ObjectArray` | func | stable | 把已经编码好的对象串拼成数组 |
+| `IntArray` | func | stable | 整数数组编码；**不排序** |
+| `Hash` | func | stable | `Hash(domainTag string, canonicalBytes []byte) string` = `lower_hex(sha256(tag + "\n" + bytes))`；域标签归调用方 |
+| `SortStrings` | func | stable | 返回升序副本，**不改入参** |
+| `SortInt64` | func | stable | 返回升序副本，**不改入参** |
+
+### `strategy/` — 包 `strategy`（V3 M1 策略聚合的纯形状；2026-12-07 新建，`v0.26.0`）
+
+> **纯形状 + Validate，零派生方法**（ADR-053 D4）：`definition_hash` 的字段集合、
+> 域标签 `tellurion.strategy.definition/v1` 与派生时机全部归 strategy 装配仓。
+> 本包不得出现 `ContentHash()` / `DefinitionHash()` / `Hash()` 之类的方法
+> （`TestShapeHasNoHashMethod` 反射钉住）。字段集逐字冻结，改字段 = 换 hash。
+
+| 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
+|---|---|---|---|
+| `SignalRef` | struct | stable | 信号引用 `{factor_id, version}`：两项都非空白；同一 `factor_id` 不得重复（重复即拒，避免权重合并歧义） |
+| `PolicyRef` | struct | stable | 组合策略引用三元组 `{policy_id, version, content_hash}`；与 `research.SpecRef` 同构，单独成类型是为了域标签/错误码能区分「引用 policy 而非 spec」 |
+| `PolicyRef.Validate` | method | stable | 三元组缺一即拒；`content_hash` 必须 64 位小写 hex |
+| `StrategyDefinition` | struct | stable | 13 字段：strategy_id / version（`v1`）/ protocol_ref / universe_ref / label_ref / signal_refs（≥1）/ portfolio_ref / risk_policy_ref（`*string`，nil = 未绑定）/ execution_ref / cost_model_ref / code_artifact_hash（`""` = builtin 无独立字节码）/ version_hash / config_hash / definition_hash。**无任何 hash 派生方法** |
+| `StrategyDefinition.Validate` | method | stable | 形状 + 取值域：三个 ref 调各自 `Validate()`、signal_refs 非空且 factor_id 不重复、execution/cost 非空、version_hash/config_hash 必须 64 位小写 hex、`definition_hash` 空或 64 位小写 hex |
+| `StrategyDefinition.ValidateSealed` | method | stable | `Validate()` + `definition_hash` 非空（未密封的定义不得进入身份链） |
+
+### `portfolio/` — 包 `portfolio`（V3 M1 组合策略与调仓决策的纯形状；2026-12-07 新建，`v0.26.0`）
+
+> **纯形状 + Validate，零派生方法**（ADR-053 D4）：`policy_hash` / `rebalance_hash` /
+> `portfolio_snapshot_hash` 的算法全部归 core。本包**不排序**：`Validate` 只断言
+> 「已按 symbol / leg_index 升序」，两份排序逻辑 = 第二权威。
+> `failure_reason != ""` 时 `orders` 必须为空（只允许整笔成立或整笔不成立）。
+
+| 符号 | 类别 | 稳定性 | 错误语义 / 判据 |
+|---|---|---|---|
+| `WeightRule` | type | stable | 目标权重规则词表（`string` 底层） |
+| `WeightRuleEqual` | const | **frozen** | `"equal"` |
+| `WeightRuleScoreProportional` | const | **frozen** | `"score_proportional"` |
+| `WeightRuleRiskBudget` | const | **frozen** | `"risk_budget"` |
+| `WeightRule.Valid` | method | stable | 是否在冻结词表内 |
+| `ScoreTransform` | type | stable | 分数变换词表 |
+| `ScoreTransformNone` | const | **frozen** | `"none"` |
+| `ScoreTransformRank` | const | **frozen** | `"rank"` |
+| `ScoreTransformZScore` | const | **frozen** | `"zscore"` |
+| `ScoreTransform.Valid` | method | stable | 是否在冻结词表内 |
+| `FallbackMode` | type | stable | 确定性兜底词表 |
+| `FallbackHoldCash` | const | **frozen** | `"hold_cash"` |
+| `FallbackHoldCurrent` | const | **frozen** | `"hold_current"` |
+| `FallbackEqualWeight` | const | **frozen** | `"equal_weight"` |
+| `FallbackMode.Valid` | method | stable | 是否在冻结词表内 |
+| `PortfolioPolicy` | struct | stable | 16 字段：policy_id / version（`v1`）/ weight_rule / score_transform / max_positions（0 = 不限）/ min_cash_ratio / max_single_weight / top_n + max_top_n_weight（成对：0/0 = 不设）/ sector_cap（`*float64`，nil = 不限）/ vol_target（`*float64`，nil = 不设）/ buffer_band / max_turnover / cost_aware / fallback / content_hash。**无任何 hash 派生方法** |
+| `PortfolioPolicy.Validate` | method | stable | 词表 + 范围：`equal` 只接受 `none` 变换（等权不接受分数变换）、`min_cash_ratio ∈ [0,1]`、`max_single_weight ∈ (0,1]`、`max_turnover ∈ (0,1]`、`buffer_band ≥ 0`、`top_n>0 ⇒ max_top_n_weight ∈ (0,1]` / `top_n=0 ⇒ max_top_n_weight=0`、`sector_cap ∈ (0,1]`、`vol_target > 0`、NaN/Inf 拒、`content_hash` 空或 64 位小写 hex |
+| `LegSide` | type | stable | 订单腿方向词表 |
+| `LegSideBuy` | const | **frozen** | `"buy"` |
+| `LegSideSell` | const | **frozen** | `"sell"` |
+| `LegSide.Valid` | method | stable | 是否在冻结词表内 |
+| `LegReasonCode` | type | stable | 逐标的调仓原因词表 |
+| `LegReasonOpen` | const | **frozen** | `"open"` |
+| `LegReasonIncrease` | const | **frozen** | `"increase"` |
+| `LegReasonReduce` | const | **frozen** | `"reduce"` |
+| `LegReasonClose` | const | **frozen** | `"close"` |
+| `LegReasonHoldInBand` | const | **frozen** | `"hold_in_band"` |
+| `LegReasonExcludedNotInUniverse` | const | **frozen** | `"excluded_not_in_universe"` |
+| `LegReasonExcludedNoPrice` | const | **frozen** | `"excluded_no_price"` |
+| `LegReasonExcludedRank` | const | **frozen** | `"excluded_rank"` |
+| `LegReasonCode.Valid` | method | stable | 是否在冻结词表内 |
+| `FailureReason` | type | stable | 决策级失败原因词表；`""` = 成功 |
+| `FailureReasonNone` | const | **frozen** | `""`：决策成立 |
+| `FailureReasonMissingPolicy` | const | **frozen** | `"missing_policy"` |
+| `FailureReasonMissingDefinition` | const | **frozen** | `"missing_definition"` |
+| `FailureReasonEmptyTarget` | const | **frozen** | `"empty_target"` |
+| `FailureReasonWeightSumExceedsOne` | const | **frozen** | `"weight_sum_exceeds_one"` |
+| `FailureReasonNoPrice` | const | **frozen** | `"no_price"` |
+| `FailureReasonTurnoverExceeded` | const | **frozen** | `"turnover_exceeded"` |
+| `FailureReasonUniverseEmpty` | const | **frozen** | `"universe_empty"` |
+| `FailureReason.Valid` | method | stable | 是否在冻结词表内（`""` 合法） |
+| `OrderLeg` | struct | stable | `{symbol, side, delta_weight, to_weight}`：delta ∈ [-1,1]、to ∈ [0,1]、side 词表校验 |
+| `LegReason` | struct | stable | `{symbol, reason}`：每标的一条，symbol 唯一 |
+| `RiskRejection` | struct | stable | `{leg_index, gate, reason}`：风控回写，`gate` 取 `GateOrderSteps()` 既有 Gate 值 |
+| `RebalanceDecision` | struct | stable | 15 字段：decision_id（32 位小写 hex）/ run_id / definition_hash / policy_hash / as_of（RFC3339 UTC `Z`）/ from_portfolio_hash / target_portfolio_hash / orders（**须已按 symbol 升序**）/ reasons / rejected（**须已按 leg_index 升序**）/ est_cost / est_turnover / failure_reason / content_hash。**无任何 hash 派生方法** |
+| `RebalanceDecision.Validate` | method | stable | 身份 hex + as_of UTC + 排序只断言 + 枚举 + 范围 + **`failure_reason != ""` 时 `orders` 必须为空**；`content_hash` 空或 64 位小写 hex |
 
 <!-- surface:end -->
 

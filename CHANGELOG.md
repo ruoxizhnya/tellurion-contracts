@@ -7,7 +7,65 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.25.1` 是 `v0.25.0` 的静态检查清理补丁。
+无未发版改动：`v0.26.0` 已记录在下面一节。
+
+## [v0.26.0] - 2026-12-07
+
+> **状态：已发版**。`main` 与 annotated tag `v0.26.0` 已推送；下游可
+> `go get github.com/ruoxizhnya/tellurion-contracts/canonical@v0.26.0`（`strategy` / `portfolio` 同理）。
+
+MINOR 变更（纯加法，**无破坏性变更**）：**V3 M1 T1 —— canonical 字节规则原语化 +
+`strategy/` / `portfolio/` 纯形状**。
+
+触发事实：`definition_hash`（strategy）、`policy_hash` / `rebalance_hash` /
+`portfolio_snapshot_hash`（core）都要用同一套 canonical 字节规则，而编码器此前
+住在 `research/canonical.go` 里、**全部未导出**：三个 owner 各手写一份 = 三份
+「看着都合理」的 hash。ADR-053 D4「`definition_hash` 编码归 strategy」按字面执行：
+契约层只出**字节原语 + 纯形状**，算法与字段集合归 owner。
+
+### 新增
+
+- 新包 `canonical`（12 个导出符号）：`Object` / `String` / `Number` / `Float` /
+  `StringArray` / `ObjectArray` / `IntArray` / `Hash` / `SortStrings` / `SortInt64` /
+  `Field` / `ErrInvalidNumber`。口径：`lower_hex(sha256(domain_tag + "\n" + canonical_bytes))`；
+  浮点最多 6 位小数、**超出报错不四舍五入**、`-0` → `0`、禁科学计数法 / `+` 前缀；
+  字符串标准 JSON 转义且 `SetEscapeHTML(false)`；**不定义任何域标签**。
+- 新包 `strategy`（6 个导出符号）：`StrategyDefinition`（13 字段）+ `Validate` /
+  `ValidateSealed`，`SignalRef`，`PolicyRef` + `Validate`。
+- 新包 `portfolio`（46 个导出符号）：`PortfolioPolicy`（16 字段）+ `Validate`，
+  `RebalanceDecision`（15 字段）+ `Validate`，`OrderLeg` / `LegReason` /
+  `RiskRejection`，六族枚举（`WeightRule` / `ScoreTransform` / `FallbackMode` /
+  `LegSide` / `LegReasonCode` / `FailureReason`），每个枚举都有
+  `Valid()` 与逐字冻结的常量值。
+- 导出面 **706 → 770**（+64）；`api-surface.txt` **+64 行**，既有行零改动。
+
+### 变更
+
+- `research/canonical.go` / `research/scalar.go`：`canonObject` / `canonString` /
+  `canonFloat` / `canonInt` / `canonStrings` / `canonInts` / `canonObjectArray` /
+  `hashCanonical` / `sortStringsCopy` / `sortInt64Copy` / `canonicalNumber` /
+  `normalizeDecimalText` 全部改为**薄封装委托** `canonical`（不再有第二份字节规则）。
+  错误语义不变：仍可 `errors.Is(err, research.ErrInvalidSpec)`（`canonical.ErrInvalidNumber`
+  被包进 `ErrInvalidSpec`），报错文本保留字段名与「不四舍五入」等关键信息。
+  `normalizeDecimalText` 只保留**输入文本形态**纪律（`+` / 科学计数法 / `-0` /
+  非数字字符），数值归一委托 `canonical.Float`。
+
+### 明确不做（ADR-053 D4）
+
+- 三个新形状**没有**任何 `ContentHash()` / `DefinitionHash()` / `Hash()` 派生方法
+  （`TestShapeHasNoHashMethod` 反射钉住）：`definition_hash` 归 strategy，
+  `policy_hash` / `rebalance_hash` / `portfolio_snapshot_hash` 归 core。
+- 本仓**不新增**任何域标签；`portfolio/` **不排序**（`Validate` 只断言已按
+  symbol / leg_index 升序，排序责任在 core）。
+
+### 验证
+
+- `research` 的 5 条 golden（`research_spec` / `universe_spec` / `label_spec` /
+  `research_protocol` / `protocol_ref`）**改前改后逐字节相同**：
+  `4a420e86…` / `641b4995…` / `1ff3d5c9…` / `9b45df22…` / `01e0767e…`。
+- 4 条破坏验证真跑（改坏 → 红 → 逐字节还原 → SHA256 一致 → 复绿）：
+  `canonical.Object` 多一个空格、`SpecRef.canonical()` 交换字段序、
+  `canonical.Number` 改四舍五入、给 `StrategyDefinition` 加 `*Hash()` 方法。
 
 ## [v0.25.1] - 2026-12-06
 

@@ -1,0 +1,97 @@
+# V3 M1 T1 破坏验证日志（contracts，`v0.26.0`，2026-12-07）
+
+口径（`05` §5.1）：**基线 SHA256 → 最小改坏 → 预期红（记录失败输出）→ 逐字节还原 →
+SHA256 / `git hash-object` 与基线一致 → 复绿**。
+`go test -run` 零匹配不算红；只 `go build` 不算验收。
+
+工具链：`go1.26.11 windows/amd64`（本机 Git Bash，`GOROOT=/c/Users/ruoxi/.workbuddy/binaries/go/go`）。
+
+## 基线（改坏前）
+
+| 文件 | SHA256 | `git hash-object` |
+|---|---|---|
+| `canonical/canonical.go` | `7209cc7331263af98c6a4a0baa7b590b274a995602e5ee1d0ee08c3e60de515f` | `3283030927820026ad245213aa435af00600c3d1` |
+| `research/refs.go` | `f8f662a19e411479eba7c7058a2e4591c9704d42d998078285223e5b46b0f7a0` | `94fb9e520e0a1cea9ee6cd5a05bef42ac75b6046` |
+| `strategy/strategy.go` | `2232ec92fe0c893d640be5f23351a5e6bae3bc67202fbf9c8559722622d95ecf` | `105150542c4b7b990408d88acc4d92e96eab25f8` |
+
+## T1-1 `canonical.Object` 在 `":"` 后多写一个空格
+
+- 改坏：`b.WriteString(\`":"\`)` → `b.WriteString(\`": "\`)`（`canonical/canonical.go`）
+- 预期红：`TestCanonicalPrimitiveGolden`
+- 实测红（exit 1）：
+
+```
+--- FAIL: TestCanonicalPrimitiveGolden (0.00s)
+    --- FAIL: TestCanonicalPrimitiveGolden/object (0.00s)
+        canonical_test.go:18: Object 漂移：
+             got: {"research_id": "e-v44-2","version": "v1","seed": 7}
+            want: {"research_id":"e-v44-2","version":"v1","seed":7}
+FAIL	github.com/ruoxizhnya/tellurion-contracts/canonical
+```
+
+- 还原后：SHA256 `7209cc7331263af98c6a4a0baa7b590b274a995602e5ee1d0ee08c3e60de515f`（与基线一致），
+  `git hash-object` `3283030927820026ad245213aa435af00600c3d1`（一致）；复跑 `ok`。
+
+## T1-2 `research.SpecRef.canonical()` 交换 `version` 与 `content_hash` 字段序
+
+- 改坏：`{"version", version}, {"content_hash", hash}` → `{"content_hash", hash}, {"version", version}`
+- 预期红：`TestGoldenVectors`
+- 实测红（exit 1）：
+
+```
+--- FAIL: TestGoldenVectors (0.00s)
+    --- FAIL: TestGoldenVectors/ResearchProtocol (0.00s)
+        golden_test.go:34: ResearchProtocol canonical 漂移：
+             got: {...,"research_ref":{"id":"e-v44-2-momentum","content_hash":"4a420e86…","version":"v1"},…}
+            want: {...,"research_ref":{"id":"e-v44-2-momentum","version":"v1","content_hash":"4a420e86…"},…}
+        golden_test.go:34: ResearchProtocol hash 漂移：
+             got b9858196e9e0aae283fb74e643b63f22dee97f710b7e7f891a60a6489426036c，
+             want 9b45df22a10add09a6e2486ce1bd5f0ef0b8bc40f409546e9ac122e2a29b44ee
+FAIL	github.com/ruoxizhnya/tellurion-contracts/research
+```
+
+- 还原后：SHA256 `f8f662a19e411479eba7c7058a2e4591c9704d42d998078285223e5b46b0f7a0`（一致），
+  `git hash-object` `94fb9e520e0a1cea9ee6cd5a05bef42ac75b6046`（一致）；复跑 `ok`。
+
+## T1-3 `canonical.Number` 改成 `FormatFloat(…, 'f', 6, 64)`（四舍五入）
+
+- 改坏：`return normalizeDecimalText(strconv.FormatFloat(v, 'f', -1, 64))`
+  → `return strconv.FormatFloat(v, 'f', 6, 64), nil`
+- 预期红：`TestFloatSixDecimalReject`
+- 实测红（exit 1）：
+
+```
+--- FAIL: TestFloatSixDecimalReject (0.00s)
+    canonical_test.go:105: Number(0.1234567) 必须报错（7 位小数），得到 "0.123457"
+    canonical_test.go:105: Number(1.2345678) 必须报错（7 位小数），得到 "1.234568"
+    canonical_test.go:105: Number(1e-07) 必须报错（7 位小数），得到 "0.000000"
+FAIL	github.com/ruoxizhnya/tellurion-contracts/canonical
+```
+
+- 还原后：SHA256 `7209cc7331263af98c6a4a0baa7b590b274a995602e5ee1d0ee08c3e60de515f`（一致），
+  `git hash-object` `3283030927820026ad245213aa435af00600c3d1`（一致）；复跑 `ok`。
+
+## T1-4 给 `StrategyDefinition` 加 `DefinitionHashValue()`
+
+- 改坏：追加 `func (d StrategyDefinition) DefinitionHashValue() string { return d.DefinitionHash }`
+- 预期红：`TestShapeHasNoHashMethod`
+- 实测红（exit 1，值方法集与指针方法集各报一次）：
+
+```
+--- FAIL: TestShapeHasNoHashMethod (0.00s)
+    shapes_test.go:32: strategy.StrategyDefinition 不得有 hash 派生方法（方法集里有 DefinitionHashValue）：派生归 owner 仓
+    shapes_test.go:32: strategy.StrategyDefinition 不得有 hash 派生方法（方法集里有 DefinitionHashValue）：派生归 owner 仓
+FAIL	github.com/ruoxizhnya/tellurion-contracts
+```
+
+- 还原后：SHA256 `2232ec92fe0c893d640be5f23351a5e6bae3bc67202fbf9c8559722622d95ecf`（一致），
+  `git hash-object` `105150542c4b7b990408d88acc4d92e96eab25f8`（一致）；复跑 `ok`。
+
+## 还原后全量复绿
+
+```
+go build ./... && go vet ./...        # 无输出
+gofmt -l .                            # 无输出
+go test ./... -count=1 -p 1           # 23 个包全 ok（含 tools/ 四条护栏）
+go tool cover -func                 # total: 83.6%（门 74%）
+```
