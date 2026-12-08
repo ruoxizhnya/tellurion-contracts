@@ -162,7 +162,7 @@ func wireRoots() []reflect.Type {
 		// strategy 写 `frozen_champions`、orchestration / core 按它读冻结面。
 		reflect.TypeOf(frozen.Champion{}),
 
-		// dualrun：双跑预注册 / 容差表 / 日账 / 权威切换（V3 M3 T1a，待发版）。
+		// dualrun：双跑预注册 / 容差表 / 日账 / 权威切换（V3 M3 T1a，`v0.29.0`）。
 		// 四份都是跨仓 wire 面（orchestration 写账本、core 执行上报、analytics 装报告）；
 		// 闭包带出 ToleranceItem / ChainDay / DiffConclusion / ExceedItem。
 		reflect.TypeOf(dualrun.Spec{}),

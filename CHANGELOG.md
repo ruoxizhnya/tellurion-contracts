@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [v0.29.0] - 2026-12-08
+
 ### 新增（纯加法，导出面 848 → 899，+51）：`dualrun/` 双跑纯形状（V3 M3 T1a）
 
 设计真相：`tellurion-docs:docs/design/v3-0-m3-implementation-design.md` §4.1（字段级契约）、

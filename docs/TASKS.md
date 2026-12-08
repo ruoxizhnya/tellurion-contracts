@@ -20,7 +20,7 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
 
 > 来源：`tellurion-docs:docs/design/v3-0-m3-implementation-design.md` §4（字段级契约）、§5（身份与 canonical）、§9（T1 / T7 / T11）；用户 2026-12-08 授权 M3 施工（D-1~D-7 按设计落笔）。三单均只加纯形状 + `Validate` + canonical，不持状态、不写 DB、不改 M2 既有 golden。
 
-##### `CT-V3-M3-DUALRUN-SHAPES` ｜ 双跑 Spec / Tolerance / DailyRecord / DiffConclusion / AuthoritySwitch [P0] ⬜
+##### `CT-V3-M3-DUALRUN-SHAPES` ｜ 双跑 Spec / Tolerance / DailyRecord / DiffConclusion / AuthoritySwitch [P0] ✅ 2026-12-08（`v0.29.0`）
 
 - **① 目标**：新增 `dualrun/` 包，冻结双跑五组纯形状 + `Validate` + canonical/hash，供 orchestration / core / analytics 共用（设计 §4.1）。
 - **② 上下文**：M2 已发 `v0.28.0`；canonical 复用仓内既有原语（不新写第二套）；域标签：`tellurion.dualrun.spec/v1`、`tellurion.dualrun.tolerance/v1`、`tellurion.dualrun.daily/v1`、`tellurion.dualrun.authority_switch/v1`（设计 §5）。
@@ -28,6 +28,7 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
 - **④ 约束与非目标**：不引业务依赖、不持状态、不写 DB；不改 `evidence/bundle.go` 的 7 类与既有 golden；不建第二套 canonical；未知枚举 / 未知字段 / 非 v1 一律拒。
 - **⑤ 验收**：`go build ./...`、`go vet ./...`、`gofmt -l .`（空）、`go test ./... -count=1 -p 1` 全绿；golden 向量手工 canonical 对拍；`spec_hash` / `tolerance.content_hash` / `switch_hash` 可复算；发 tag 前跑仓内四道护栏（api surface / release matrix / contract shape / surface freeze）。破坏验证 3 条（容差改值不换 hash / 未知结论放行 / `unavailable` 折 `absent`），独立 worktree 真做。
 - **⑥ 边界**：只做 `tellurion-contracts/dualrun`；orchestration / core / analytics 的消费接线各自单，本仓不改消费者 pin。
+- **收口（2026-12-08，`v0.29.0`）**：`dualrun/` 6 源文件 + 5 测试文件落地；导出面 848 → 899（+51），`api-surface.txt` 既有行零改动；四条 golden 由独立手写 canonical 串复算后写死；破坏验证 3 条在隔离 worktree 真做真还原。与设计的三处实施选择（`equity *float64`、集合排副本、`inconclusive/unavailable` 均强制 reason + `from != to`）已写入 `docs/API.md` 包节。下游消费接线：orchestration T2 / core T3 / analytics T4 各自单。
 
 ##### `CT-V3-M3-MONITOR-SHAPES` ｜ 五维实际 vs 预期纯形状 [P1] ⬜
 
