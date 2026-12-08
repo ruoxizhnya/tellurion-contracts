@@ -16,6 +16,37 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
 >
 > **2026-12-01 收口**：`VR-29`（v0.13.0 三笔契约缺口：`parameter_bounds` 熔断可选阈值 / 名单内容 hash 下沉 / `WalkForwardParams` 补 json tag）原文与施工记录见 [`docs/archive/tasks-archive-2026-12.md`](archive/tasks-archive-2026-12.md)（不占活跃层）。`CONTRACTS-V2-V40-SLIPPAGE-DEFAULT-SINGLE-TRUTH`（滑点默认单一化，随 MINOR `v0.14.0` 发出）、`CONTRACTS-REQ-01`（wire json tag 守卫，随 MINOR `v0.15.0` 发出）与 `CONTRACTS-REQ-02`（可缺失字段三态，随 MINOR `v0.16.0` 发出）与其收尾腿 `AD-1…AD-11 裁决`（随 MINOR `v0.17.0` 发出，17 字段改三态 + AD-10 fail-closed）同日收口，原文见同一归档文件。唯一仍在进行的条目是下面的 `VR-28`。
 
+#### 2026-12-08 V3.0 M3 契约增量（三单，已授权施工）
+
+> 来源：`tellurion-docs:docs/design/v3-0-m3-implementation-design.md` §4（字段级契约）、§5（身份与 canonical）、§9（T1 / T7 / T11）；用户 2026-12-08 授权 M3 施工（D-1~D-7 按设计落笔）。三单均只加纯形状 + `Validate` + canonical，不持状态、不写 DB、不改 M2 既有 golden。
+
+##### `CT-V3-M3-DUALRUN-SHAPES` ｜ 双跑 Spec / Tolerance / DailyRecord / DiffConclusion / AuthoritySwitch [P0] ⬜
+
+- **① 目标**：新增 `dualrun/` 包，冻结双跑五组纯形状 + `Validate` + canonical/hash，供 orchestration / core / analytics 共用（设计 §4.1）。
+- **② 上下文**：M2 已发 `v0.28.0`；canonical 复用仓内既有原语（不新写第二套）；域标签：`tellurion.dualrun.spec/v1`、`tellurion.dualrun.tolerance/v1`、`tellurion.dualrun.daily/v1`、`tellurion.dualrun.authority_switch/v1`（设计 §5）。
+- **③ 要求**：① `Spec` 16 必填字段，`dual_run_id` 32 hex、两定义 hash 64 hex、`authority_freeze_id` 缺失即拒，`spec_hash` 不入自身 canonical；② `Tolerance` 五维（returns/exposure/fills/risk/stability）每维 ≥1 条、`abs/rel` 不同时为 0、`min_samples ≥1`、`(dimension,metric)` 不重复且升序入 canonical；③ `DailyRecord` 的 `DiffConclusion` 四值闭集，`inconsistent_attributed` 必带四类归因（cost/timing/constraint/approximation，去重升序），`inconclusive` 必带 reason，`consistent` 不得带 `exceed_items`，任一链 `status != ok` ⇒ `unavailable`；④ `AuthoritySwitch` append-only 形状：`from/to` hash + `from_freeze_id` + `dual_run_id` + `diff_ref/hash` + `candidate_evidence_id` + 人类 approver + `rollback_to == from_freeze_id`。
+- **④ 约束与非目标**：不引业务依赖、不持状态、不写 DB；不改 `evidence/bundle.go` 的 7 类与既有 golden；不建第二套 canonical；未知枚举 / 未知字段 / 非 v1 一律拒。
+- **⑤ 验收**：`go build ./...`、`go vet ./...`、`gofmt -l .`（空）、`go test ./... -count=1 -p 1` 全绿；golden 向量手工 canonical 对拍；`spec_hash` / `tolerance.content_hash` / `switch_hash` 可复算；发 tag 前跑仓内四道护栏（api surface / release matrix / contract shape / surface freeze）。破坏验证 3 条（容差改值不换 hash / 未知结论放行 / `unavailable` 折 `absent`），独立 worktree 真做。
+- **⑥ 边界**：只做 `tellurion-contracts/dualrun`；orchestration / core / analytics 的消费接线各自单，本仓不改消费者 pin。
+
+##### `CT-V3-M3-MONITOR-SHAPES` ｜ 五维实际 vs 预期纯形状 [P1] ⬜
+
+- **① 目标**：新增 `monitor/` 包：`ActualVsExpected` / `Dimension` / `MetricPair`，恰好五维（设计 §4.2）。
+- **② 上下文**：指标计算归 core（ADR-048），本仓只冻结跨仓形状；三态 `present/absent/unavailable` 与 M2 bundle 同口径；域标签 `tellurion.monitor.actual_expected/v1` 与 `…actual_expected_id/v1`（设计 §5）。
+- **③ 要求**：`dimensions` 恰好 5 条按名升序，缺维即拒（组装腿 bug，不是 `absent`）；`present` 每维 `actual_ref` + `expected_ref` 必须带 `scheme://` 与 hash；`unavailable` 不得带任何数值；`coverage` 三值 `complete/incomplete/unavailable`；`snapshot_id` 由 canonical 派生，`content_hash` 排除自身与 `snapshot_id`。
+- **④ 约束与非目标**：不算指标、不写库、不改 EvidenceBundle v1；不新增第二套三态。
+- **⑤ 验收**：build / vet / gofmt / test 全绿；golden；破坏验证 2 条（缺维补 0 / `unavailable` 降 `absent`）。
+- **⑥ 边界**：只做 `tellurion-contracts/monitor`；core 计算与 analytics 报告各自单。
+
+##### `CT-V3-M3-LIFECYCLE-SHAPES` ｜ 退役八态 + 边表 + Transition / Trigger 纯形状 [P1] ⬜
+
+- **① 目标**：新增 `lifecycle/` 包：8 态 + 合法边表 + `Transition` + `Trigger` + 八类触发词表 + `Validate` + canonical（设计 §4.3、§8.3）。
+- **② 上下文**：退役账归 strategy（D-6），本仓只冻结形状与边表；触发只产事件不迁移；域标签 `tellurion.lifecycle.transition/v1`、`tellurion.lifecycle.trigger/v1`（设计 §5）。
+- **③ 要求**：只允许设计 §8.3 的边，缺边即拒；`reason` / `actor` / `approver` 必填且 `agent:` 身份不得作 approver；`evidence_refs` ≥1 且均为 `scheme://`；退役 / 取代必带 `freeze_id`；`rollback_to` 必须为该定义历史上出现过的非终态；`Trigger` 形状上**不得携带 `to`**。
+- **④ 约束与非目标**：不持状态、不写库、不自动迁移；不定义状态求值算法（当前态由 strategy 从最新迁移行派生）。
+- **⑤ 验收**：build / vet / gofmt / test 全绿；golden；破坏验证 3 条（跳级放行 / 缺 reason 放行 / 触发带 `to` 放行）。
+- **⑥ 边界**：只做 `tellurion-contracts/lifecycle`；strategy 生命周期账与 orchestration 再验证评估器各自单。
+
 #### ✅ CONTRACTS-V3-M0-RESEARCH ｜ V3 M0-01 研究协议四对象下沉（2026-12-06，`v0.25.0`）
 
 > 已收口：新增 `research/` 包（76 符号，导出面 630 → 706），落 `ResearchSpec` /
