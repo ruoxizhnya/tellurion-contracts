@@ -269,6 +269,30 @@ func TestDailyRecordHashIsDeterministic(t *testing.T) {
 	}
 }
 
+// TestDailyRecordHashHandlesEmptyCollections 覆盖最常见的形态：两链 ok、结论 consistent，
+// 超差条目与归因都为空（编码必须是 `[]`，不是 `null` 也不是报错）。
+func TestDailyRecordHashHandlesEmptyCollections(t *testing.T) {
+	consistent := goldenDaily()
+	consistent.Candidate.DecisionIDs = nil
+	consistent.Authority.DecisionIDs = nil
+	consistent.Diff = DiffConclusion{Conclusion: ConclusionConsistent}
+	if err := consistent.Validate(); err != nil {
+		t.Fatalf("两链 ok 且判一致应合法：%v", err)
+	}
+
+	hash, err := consistent.ComputeHash()
+	if err != nil {
+		t.Fatalf("空集合不应导致指纹失败：%v", err)
+	}
+	if len(hash) != 64 {
+		t.Fatalf("指纹必须是 64 位小写 hex，得到 %q", hash)
+	}
+	again, err := consistent.ComputeHash()
+	if err != nil || again != hash {
+		t.Fatalf("空集合指纹不稳定：\n a: %s\n b: %s（err=%v）", hash, again, err)
+	}
+}
+
 // TestDailyRecordGolden 用**手工 canonical 串**钉死日账行指纹。
 func TestDailyRecordGolden(t *testing.T) {
 	const wantCanonical = `{"dual_run_id":"0123456789abcdef0123456789abcdef","trading_day":"2026-12-02","candidate":{"chain_id":"candidate","run_id":"run-c1","decision_ids":["d-1","d-2"],"equity":1000000.5,"fill_count":3,"status":"ok","reason":""},"authority":{"chain_id":"authority","run_id":"run-a1","decision_ids":["d-9"],"equity":1000200,"fill_count":2,"status":"ok","reason":""},"diff":{"conclusion":"inconsistent_attributed","exceed_items":[{"dimension":"returns","metric":"annual_return","actual":0.051,"expected":0.05,"delta":0.001}],"attributed_to":["cost","timing"],"reason":"timing difference on fills"}}`
