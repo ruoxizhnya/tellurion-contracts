@@ -37,6 +37,7 @@ import (
 	"github.com/ruoxizhnya/tellurion-contracts/evidence"
 	"github.com/ruoxizhnya/tellurion-contracts/forwardpaper"
 	"github.com/ruoxizhnya/tellurion-contracts/frozen"
+	"github.com/ruoxizhnya/tellurion-contracts/monitor"
 	"github.com/ruoxizhnya/tellurion-contracts/promotion"
 	"github.com/ruoxizhnya/tellurion-contracts/research"
 	"github.com/ruoxizhnya/tellurion-contracts/review"
@@ -169,6 +170,13 @@ func wireRoots() []reflect.Type {
 		reflect.TypeOf(dualrun.Tolerance{}),
 		reflect.TypeOf(dualrun.DailyRecord{}),
 		reflect.TypeOf(dualrun.AuthoritySwitch{}),
+
+		// monitor：五维实际 vs 预期（V3 M3 T7）。
+		// 快照入 `run.run_evidence` kind `actual_vs_expected`（core 上报 / orchestration 落账），
+		// 三个类型都是跨仓 wire 面；数值字段全部是 `*float64`（缺输入不得折 0）。
+		reflect.TypeOf(monitor.ActualVsExpected{}),
+		reflect.TypeOf(monitor.Dimension{}),
+		reflect.TypeOf(monitor.MetricPair{}),
 
 		// research：V3 M0 研究协议（2026-12-06，`v0.25.0`）。
 		// 四对象 + refs/context 都是跨仓 wire 面（orchestration / data / analytics / agent），
@@ -372,6 +380,7 @@ var libraryPackages = []struct{ dir, importPath string }{
 	{"../dataprotocol", modulePath + "/dataprotocol"},
 	{"../evidence", modulePath + "/evidence"},
 	{"../dualrun", modulePath + "/dualrun"},
+	{"../monitor", modulePath + "/monitor"},
 	{"../promotion", modulePath + "/promotion"},
 	{"../review", modulePath + "/review"},
 	{"../forwardpaper", modulePath + "/forwardpaper"},

@@ -642,6 +642,32 @@ frozen/Champion struct{FreezeID string; DefinitionHash string; ArtifactHash stri
 frozen/Champion.ComputeSetHash() (string, error)
 frozen/Champion.Validate() error
 frozen/ComputeFreezeID(string, string, string) (string, error)
+monitor/ActualVsExpected struct{SnapshotID string; DefinitionHash string; DualRunID string; PeriodStart string; PeriodEnd string; Dimensions []Dimension; Coverage Coverage; Unresolved []string; ContentHash string}
+monitor/ActualVsExpected.ComputeContentHash() (string, error)
+monitor/ActualVsExpected.ComputeSnapshotID() (string, error)
+monitor/ActualVsExpected.Validate() error
+monitor/Coverage string
+monitor/Coverage.Valid() bool
+monitor/CoverageComplete Coverage
+monitor/CoverageIncomplete Coverage
+monitor/CoverageUnavailable Coverage
+monitor/Dimension struct{Name string; Status DimensionStatus; ActualRef string; ActualHash string; ExpectedRef string; ExpectedHash string; Metrics []MetricPair; Reason string}
+monitor/Dimension.Validate() error
+monitor/DimensionAbsent DimensionStatus
+monitor/DimensionPresent DimensionStatus
+monitor/DimensionStatus string
+monitor/DimensionStatus.Valid() bool
+monitor/DimensionUnavailable DimensionStatus
+monitor/ErrInvalidPayload = errors.New("monitor: 报文不合形状")
+monitor/ErrUnknownField = errors.New("monitor: 未知字段")
+monitor/MetricPair struct{Name string; Actual *float64; Expected *float64; Delta *float64; ToleranceStatus ToleranceStatus}
+monitor/MetricPair.Validate() error
+monitor/ParseActualVsExpected([]byte) (ActualVsExpected, error)
+monitor/ToleranceExceeded ToleranceStatus
+monitor/ToleranceStatus string
+monitor/ToleranceStatus.Valid() bool
+monitor/ToleranceUnavailable ToleranceStatus
+monitor/ToleranceWithin ToleranceStatus
 portfolio/FailureReason string
 portfolio/FailureReason.Valid() bool
 portfolio/FailureReasonEmptyTarget FailureReason

@@ -33,6 +33,7 @@ verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节�
   forwardpaper/  V3 M2 前瞻 Paper：State/StopKind 词表 + StopCondition + Spec/ComputeSpecHash + RunRecord（✅ 2026-12-07 新建，22 个导出符号）
   frozen/     V3 M2 冠军冻结节：Champion/Validate/ComputeSetHash + ComputeFreezeID（✅ 2026-12-07 新建，4 个导出符号）
   dualrun/   V3 M3 双跑纯形状：Spec/Tolerance/DailyRecord/DiffConclusion/AuthoritySwitch + 四域标签 canonical + 严格 Parse*（2026-12-08 新建，51 个导出符号，待发版）
+  monitor/   V3 M3 五维实际 vs 预期纯形状：ActualVsExpected/Dimension/MetricPair + 三词表 + 两域标签 canonical + 严格 Parse*（2026-12-08 新建，26 个导出符号，待发版）
   fees/       费率 / 滑点 / 成本模型的**定义**（算钱留在 core）
 ```
 
@@ -61,6 +62,7 @@ verified-by: 2026-11-30 文档复核（新增 v2 目标指针 / 目标增量节�
 | `forwardpaper/` | V3 M2 前瞻 Paper 的纯形状：`State` / `StopKind` 词表 + `StopCondition` + `Validate`、`Spec` + `Validate` / `ComputeSpecHash`、`RunRecord` + `Validate` | 零 I/O、零时钟、零存储；**不实现日循环**（按日调度 / `(paper_id, trading_day)` 幂等 / 停止只触发一次 / 回退 shadow 归 T7 / T8）；`Spec.Validate` 只判预注册是否填齐与阈值量纲，不判策略资格；不落 `forward_paper_*` DDL（见 `docs/API.md` `forwardpaper/` 节） |
 | `frozen/` | V3 M2 冠军冻结点的纯形状：`Champion` + `Validate` / `ComputeSetHash` + `ComputeFreezeID`（`set_hash` 64 hex 字母序、`freeze_id` 32 hex） | 零 I/O、零时钟、零存储；**不做冻结期写入拒绝与解冻审计**（归 strategy T4，需存储状态）；`review_refs` 只判 ≥ 2 与坐标形态，不判两份报告是否覆盖投资 / 技术两链（归 T4）；不落 `frozen_champions` DDL（见 `docs/API.md` `frozen/` 节） |
 | `dualrun/` | V3 M3 双跑的纯形状：`Spec` / `Tolerance` + `ToleranceItem` / `DailyRecord` + `ChainDay` + `DiffConclusion` / `AuthoritySwitch` + 四个词表 + `Validate` / `Compute*Hash` + 严格 `Parse*`（四条域标签 `tellurion.dualrun.*/v1`） | 零 I/O、零时钟、零存储；**不做状态机、不做调度**（按日幂等 / 候选失败隔离 / 未注册不启动 / 切换准入归 orchestration T2 与 core T3）；`Validate` 不判候选资格、不判能否切换；不落 `run.dual_run_*` / `run.authority_switches` DDL（见 `docs/API.md` `dualrun/` 节） |
+| `monitor/` | V3 M3 五维「实际 vs 预期」的纯形状：`ActualVsExpected` / `Dimension` / `MetricPair` + `Coverage` / `DimensionStatus` / `ToleranceStatus` 三词表 + `Validate` / `ComputeSnapshotID` / `ComputeContentHash` + 严格 `ParseActualVsExpected`（两条域标签 `tellurion.monitor.*/v1`） | 零 I/O、零时钟、零存储；**不算任何指标**（五维计算归 core T8、报告归 analytics T9）；`Validate` 只判形状、三态耦合与指纹复算，不判数字对不对、不判能否晋级；不落任何 DDL（见 `docs/API.md` `monitor/` 节） |
 
 ## 4. 三份契约（功能的边界就在这三份文件里）
 

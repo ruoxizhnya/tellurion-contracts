@@ -7,7 +7,50 @@
 
 ## [Unreleased]
 
-（暂无）
+### 新增（纯加法，导出面 899 → 925，+26）：`monitor/` 五维「实际 vs 预期」纯形状（V3 M3 T7）
+
+设计真相：`tellurion-docs:docs/design/v3-0-m3-implementation-design.md` §4.2（字段级契约）、
+§5（身份与 canonical 域标签）、§6（三态与 fail-closed）、§9.2 的 T7 行与 §12 的
+`CT-V3-M3-MONITOR-SHAPES`。本包只做**纯形状 + `Validate` + canonical/hash + 严格解码**：
+不算任何指标、不读库、不读时钟、不持状态、不写 DB。
+
+- `ActualVsExpected`（9 字段）+ `Validate` / `ComputeSnapshotID` / `ComputeContentHash`：
+  `definition_hash` 64 hex、`dual_run_id` 可空（非空时 32 hex）、周期 `YYYY-MM-DD` 闭区间、
+  `dimensions` **恰好 5 条**且按 name 升序（缺维即拒：那是组装腿 bug，不是 `absent`）、
+  `coverage` 三值（`complete` / `incomplete` / `unavailable`）、`unresolved` 形如 `维度名.指标名`
+  且升序去重、两个派生字段必须等于复算值。域标签
+  `tellurion.monitor.actual_expected_id/v1`（`snapshot_id` = 64 位 hash 前 32 位）与
+  `tellurion.monitor.actual_expected/v1`（`content_hash` 64 位），两者同源（`body` 排除两个派生字段）。
+- `Dimension` + `Validate`：`present` 必带两侧 `scheme://` 坐标 + 64 hex hash + 至少 1 条指标对；
+  `absent` / `unavailable` 必写 `reason`、`metrics` 必须为空、四个坐标 / hash 必须为空
+  （读不到不得用 0 顶替，也不得降级为 `absent`）。
+- `MetricPair` + `Validate`：两侧都为空 / 只有一侧 ⇒ `delta` 必须为 null、`tolerance_status`
+  必须 `unavailable`，且该指标必须登记进 `unresolved`；两侧都有值 ⇒ `delta` 必填且等于
+  `actual - expected`（容差 `1e-9`）、`tolerance_status` ∈ `within` / `exceeded`。
+- 三个词表：`Coverage`（3 值）、`DimensionStatus`（3 值）、`ToleranceStatus`（3 值，本包定义）。
+  维度名沿用 `dualrun.Dimension` 五值词表（**不新增第二套**）。
+- `ParseActualVsExpected` + `ErrUnknownField` / `ErrInvalidPayload`（`monitor:` 前缀）：
+  `DisallowUnknownFields` + 尾部检查 + `Validate`。
+
+### 守卫 / 基线
+
+- `conformance`：`monitor.ActualVsExpected` / `monitor.Dimension` / `monitor.MetricPair`
+  登记为 wire 根；`monitor` 进全仓 AST 审计清单；三个数值字段全是 `*float64`（缺输入不折 0），
+  故 `requiredScalarFields` 无需新增条目。
+- `docs/api-surface.txt`：**+26 行、既有行零改动**（888 → 914 行）。
+- `docs/API.md`：新增 `monitor/` 包节（§4 登记区），`verified-by` 记本单。
+
+### 测试
+
+- golden 快照：期望 `snapshot_id` / `content_hash` 由**手写 canonical 串**经
+  `sha256(tag + "\n" + 串)` 独立复算后写死（不调用被测函数生成）。
+- 排序无关性：dimensions / metrics 反序书写仍得同一指纹；非升序书写仍被 `Validate` 拒。
+- 负例覆盖：缺维 / 维度名重复或未知 / 非升序 / 坐标不可寻址 / hash 位数或大小写 /
+  `present` 无指标对 / `absent` 带数值或坐标 / `metrics:null` / 单侧取值判 `within` /
+  单侧带 `delta` / 两侧缺 `delta` / `delta` 不自洽 / 未知容差状态 / 超 6 位小数 /
+  某维 `unavailable` 仍写 `complete` / 有未决项仍写 `complete` / `unresolved` 格式与顺序 /
+  派生字段自报 / 严格解码未知字段与尾随内容。
+- 空集合：`unavailable` / `absent` 维与空 `unresolved` 在 wire 上编码为 `[]`（不是 `null`）。
 
 ## [v0.29.0] - 2026-12-08
 
