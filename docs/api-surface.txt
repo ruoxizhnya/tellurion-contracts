@@ -303,6 +303,57 @@ domain/market/VolumeUnit.String() string
 domain/market/VolumeUnit.Valid() bool
 domain/market/VolumeUnitLot VolumeUnit
 domain/market/VolumeUnitShare VolumeUnit
+dualrun/Attribution string
+dualrun/Attribution.Valid() bool
+dualrun/AttributionApproximation Attribution
+dualrun/AttributionConstraint Attribution
+dualrun/AttributionCost Attribution
+dualrun/AttributionTiming Attribution
+dualrun/AuthoritySwitch struct{SwitchID string; FromDefinitionHash string; ToDefinitionHash string; FromFreezeID string; DualRunID string; DiffRef string; DiffHash string; CandidateEvidenceID string; Approver string; DecidedAt string; RollbackTo string; Reason string; SwitchHash string}
+dualrun/AuthoritySwitch.ComputeSwitchHash() (string, error)
+dualrun/AuthoritySwitch.Validate() error
+dualrun/ChainDay struct{ChainID string; RunID string; DecisionIDs []string; Equity *float64; FillCount int; Status ChainStatus; Reason string}
+dualrun/ChainDay.Validate() error
+dualrun/ChainStatus string
+dualrun/ChainStatus.Valid() bool
+dualrun/ChainStatusFailed ChainStatus
+dualrun/ChainStatusOK ChainStatus
+dualrun/ChainStatusUnavailable ChainStatus
+dualrun/Conclusion string
+dualrun/Conclusion.Valid() bool
+dualrun/ConclusionConsistent Conclusion
+dualrun/ConclusionInconclusive Conclusion
+dualrun/ConclusionInconsistentAttributed Conclusion
+dualrun/ConclusionUnavailable Conclusion
+dualrun/DailyRecord struct{DualRunID string; TradingDay string; Candidate ChainDay; Authority ChainDay; Diff DiffConclusion}
+dualrun/DailyRecord.ComputeHash() (string, error)
+dualrun/DailyRecord.Validate() error
+dualrun/DiffConclusion struct{Conclusion Conclusion; ExceedItems []ExceedItem; AttributedTo []Attribution; Reason string}
+dualrun/DiffConclusion.Validate() error
+dualrun/Dimension string
+dualrun/Dimension.Valid() bool
+dualrun/DimensionExposure Dimension
+dualrun/DimensionFills Dimension
+dualrun/DimensionReturns Dimension
+dualrun/DimensionRisk Dimension
+dualrun/DimensionStability Dimension
+dualrun/ErrInvalidPayload = errors.New("dualrun: 报文不合形状")
+dualrun/ErrUnknownField = errors.New("dualrun: 未知字段")
+dualrun/ExceedItem struct{Dimension Dimension; Metric string; Actual float64; Expected float64; Delta float64}
+dualrun/ExceedItem.Validate() error
+dualrun/ParseAuthoritySwitch([]byte) (AuthoritySwitch, error)
+dualrun/ParseDailyRecord([]byte) (DailyRecord, error)
+dualrun/ParseSpec([]byte) (Spec, error)
+dualrun/ParseTolerance([]byte) (Tolerance, error)
+dualrun/Spec struct{DualRunID string; CandidateDefinitionHash string; CandidatePaperID string; AuthorityDefinitionHash string; AuthorityFreezeID string; WindowStart string; WindowEnd string; CalendarRef string; UniverseRef string; CostModelRef string; RiskPolicyRef string; BaselineRef string; ToleranceRef string; ShadowSpecHash string; RegisteredBy string; RegisteredAt string; SpecHash string}
+dualrun/Spec.ComputeSpecHash() (string, error)
+dualrun/Spec.Validate() error
+dualrun/Tolerance struct{ToleranceID string; Version string; Items []ToleranceItem; ContentHash string}
+dualrun/Tolerance.ComputeContentHash() (string, error)
+dualrun/Tolerance.Validate() error
+dualrun/ToleranceItem struct{Dimension Dimension; Metric string; AbsTolerance float64; RelTolerance float64; MinSamples int}
+dualrun/ToleranceItem.Validate() error
+dualrun/ToleranceVersion = "v1"
 engine/(*Canonical).Float(string, float64) *Canonical
 engine/(*Canonical).Hex() (string, error)
 engine/(*Canonical).Int(string, int64) *Canonical

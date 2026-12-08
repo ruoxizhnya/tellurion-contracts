@@ -168,6 +168,19 @@ var requiredScalarFields = map[string]scalarRule{
 		reason: "日循环行的成交笔数必填（`v0.28.0`）：0 表示当日没有成交（合法的空行），不是「未统计」；负数由 `RunRecord.Validate` 拒",
 		fields: []string{"Filled"},
 	},
+
+	"dualrun.ToleranceItem": {
+		reason: "容差项的三项数值必填（V3 M3 T1a）：`abs_tolerance` / `rel_tolerance` 的 0 是合法取值（两者不能同时为 0，由 `Validate` 判），`min_samples` 必须 ≥ 1；三项都在条目存在时必然有值，不表达缺失",
+		fields: []string{"AbsTolerance", "RelTolerance", "MinSamples"},
+	},
+	"dualrun.ChainDay": {
+		reason: "链当日成交笔数必填（V3 M3 T1a）：0 表示当日没有成交（合法的空行）；净值已用 `*float64` 表达「读不到」（非 ok 链必须为 null，不折 0）",
+		fields: []string{"FillCount"},
+	},
+	"dualrun.ExceedItem": {
+		reason: "超差条目的三个数值必填（V3 M3 T1a）：条目只因「能量化」而存在，`actual` / `expected` / `delta` 在条目出现时必然有值（`delta` 为 0 由生产方负责解释，本包只判可编码）",
+		fields: []string{"Actual", "Expected", "Delta"},
+	},
 }
 
 // 历史：AD-1…AD-11 于 2026-12-01 由主任逐条裁决，原 `pendingScalarFields`（「已知待裁决」第三档）

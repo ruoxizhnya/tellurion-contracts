@@ -32,6 +32,7 @@ import (
 	"github.com/ruoxizhnya/tellurion-contracts/dataprotocol"
 	"github.com/ruoxizhnya/tellurion-contracts/domain"
 	"github.com/ruoxizhnya/tellurion-contracts/domain/market"
+	"github.com/ruoxizhnya/tellurion-contracts/dualrun"
 	contracts "github.com/ruoxizhnya/tellurion-contracts/engine"
 	"github.com/ruoxizhnya/tellurion-contracts/evidence"
 	"github.com/ruoxizhnya/tellurion-contracts/forwardpaper"
@@ -160,6 +161,14 @@ func wireRoots() []reflect.Type {
 		// frozen：冠军冻结节（`v0.28.0`，V3 M2 T1b）。
 		// strategy 写 `frozen_champions`、orchestration / core 按它读冻结面。
 		reflect.TypeOf(frozen.Champion{}),
+
+		// dualrun：双跑预注册 / 容差表 / 日账 / 权威切换（V3 M3 T1a，待发版）。
+		// 四份都是跨仓 wire 面（orchestration 写账本、core 执行上报、analytics 装报告）；
+		// 闭包带出 ToleranceItem / ChainDay / DiffConclusion / ExceedItem。
+		reflect.TypeOf(dualrun.Spec{}),
+		reflect.TypeOf(dualrun.Tolerance{}),
+		reflect.TypeOf(dualrun.DailyRecord{}),
+		reflect.TypeOf(dualrun.AuthoritySwitch{}),
 
 		// research：V3 M0 研究协议（2026-12-06，`v0.25.0`）。
 		// 四对象 + refs/context 都是跨仓 wire 面（orchestration / data / analytics / agent），
@@ -362,6 +371,7 @@ var libraryPackages = []struct{ dir, importPath string }{
 	{"../run", modulePath + "/run"},
 	{"../dataprotocol", modulePath + "/dataprotocol"},
 	{"../evidence", modulePath + "/evidence"},
+	{"../dualrun", modulePath + "/dualrun"},
 	{"../promotion", modulePath + "/promotion"},
 	{"../review", modulePath + "/review"},
 	{"../forwardpaper", modulePath + "/forwardpaper"},

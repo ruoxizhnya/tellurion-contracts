@@ -7,7 +7,56 @@
 
 ## [Unreleased]
 
-无未发版改动：`v0.28.0` 已记录在下面一节。
+### 新增（纯加法，导出面 848 → 899，+51）：`dualrun/` 双跑纯形状（V3 M3 T1a）
+
+设计真相：`tellurion-docs:docs/design/v3-0-m3-implementation-design.md` §4.1（字段级契约）、
+§5（身份与 canonical 域标签）、§6（三态与 fail-closed）、§9.1 的 T1 行与 §12 的
+`CT-V3-M3-DUALRUN-SHAPES`。本包只做**纯形状 + `Validate` + canonical/hash + 严格解码**：
+不做状态机、不做调度、不做 I/O、不持状态、不写 DB。
+
+- `Spec`（预注册 17 字段）+ `Validate` / `ComputeSpecHash`：`dual_run_id` 32 hex、
+  两链定义 hash 与 `shadow_spec_hash` 64 hex、`authority_freeze_id` 32 hex（缺冻结点即拒）、
+  窗口 `YYYY-MM-DD` 闭区间且 `start <= end`、`registered_at` RFC3339 UTC 秒级 `Z`、
+  `spec_hash` 64 hex 且等于复算值。域标签 `tellurion.dualrun.spec/v1`，canonical 字段序 =
+  声明序（不含 `spec_hash` 自身）。
+- `Tolerance` + `ToleranceItem`（`ToleranceVersion = "v1"`）+ `Validate` / `ComputeContentHash`：
+  五维（`returns` / `exposure` / `fills` / `risk` / `stability`）**每维至少一条**，缺维即拒；
+  `abs` / `rel` 均 ≥ 0 且不能同时为 0、`min_samples >= 1`、同一 `(dimension, metric)` 不重复；
+  `items` 按 `(dimension, metric)` 升序排**副本**。域标签 `tellurion.dualrun.tolerance/v1`。
+- `DailyRecord` + `ChainDay` + `DiffConclusion` + `Validate` / `ComputeHash`：链状态三值
+  （`ok` / `failed` / `unavailable`）、结论四值（`consistent` / `inconsistent_attributed` /
+  `inconclusive` / `unavailable`）、归因四类（`cost` / `timing` / `constraint` /
+  `approximation`）。机械耦合：**任一链 `status != ok` ⇒ 结论必须是 `unavailable`**；
+  `consistent` 不得带 `exceed_items` / `attributed_to`；`inconsistent_attributed` 必带归因；
+  `inconclusive` / `unavailable` 必写 `reason` 且不得带归因。`equity` 是 `*float64`：
+  `null` = 读不到（非 `ok` 链必须为 null，**不折 0**）。域标签 `tellurion.dualrun.daily/v1`。
+- `AuthoritySwitch`（13 字段）+ `Validate` / `ComputeSwitchHash`：两定义 hash 64 hex 且不相等、
+  `from_freeze_id` / `dual_run_id` / `candidate_evidence_id` 32 hex、`diff_ref` 含 `://`、
+  `diff_hash` 64 hex、`approver` 非空且不得以 `agent:` 开头（agent 不得批准）、`decided_at`
+  UTC 秒级 `Z`、`rollback_to == from_freeze_id`、`reason` 非空、`switch_hash` 复算一致。
+  域标签 `tellurion.dualrun.authority_switch/v1`。**不判准入**（候选阶段 / 双跑结论 /
+  未决项归 orchestration T2）；append-only 由存储侧保证。
+
+### 守卫 / 基线
+
+- `conformance`：`dualrun.Spec` / `dualrun.Tolerance` / `dualrun.DailyRecord` /
+  `dualrun.AuthoritySwitch` 登记为 wire 根（闭包带出 `ToleranceItem` / `ChainDay` /
+  `DiffConclusion` / `ExceedItem`）；`ToleranceItem`（`AbsTolerance` / `RelTolerance` /
+  `MinSamples`）、`ChainDay.FillCount`、`ExceedItem`（`Actual` / `Expected` / `Delta`）
+  登记为必填数值字段（`equity` 已用 `*float64` 表达缺失）；`dualrun` 进全仓 AST 审计清单。
+- `docs/api-surface.txt`：**+51 行、既有行零改动**（837 → 888 行）。
+- `docs/API.md`：新增 `dualrun/` 包节（§4 登记区），`verified-by` 记本单。
+
+### 测试
+
+- 四条 golden（Spec / Tolerance / DailyRecord / AuthoritySwitch）：期望 hex 由**手写
+  canonical 串**经 `sha256(tag + "\n" + 串)` 独立复算后写死（不调用被测函数生成）。
+- 负例覆盖：未知枚举 / 未知 JSON 字段 / 尾部多余内容 / 非对象报文 / 缺必填 /
+  `agent:` 批准人 / `rollback_to != from_freeze_id` / 容差缺维 / `abs=rel=0` /
+  `(dimension, metric)` 重复 / `inconsistent_attributed` 无归因 / `inconclusive` 无原因 /
+  `consistent` 带超差条目 / 链 `failed` 仍判一致 / hash 改内容不换。
+- 确定性：同一输入两次编码逐字相等；容差条目与 `attributed_to` / `decision_ids` 书写顺序
+  不同但指纹相同（排序副本），且不改调用方切片。
 
 ## [v0.28.0] - 2026-12-07
 
