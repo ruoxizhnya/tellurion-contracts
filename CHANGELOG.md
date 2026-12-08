@@ -9,6 +9,67 @@
 
 （暂无）
 
+## [v0.31.0] - 2026-12-08
+
+### 新增（纯加法，导出面 925 → 963，+38）：`lifecycle/` 退役生命周期纯形状（V3 M3 T11）
+
+设计真相：`tellurion-docs:docs/design/v3-0-m3-implementation-design.md` §4.3（字段级契约）、
+§5（身份与 canonical 域标签）、§6（三态与 fail-closed）、§8.3（8 态迁移边表）、§8.4（再验证触发）、
+§9.3 的 T11 行与 `CT-V3-M3-LIFECYCLE-SHAPES`。本包只做**纯形状 + 边表 + `Validate` + canonical/hash +
+严格解码**：不做状态机执行、不持状态、不读库、不读时钟、不自动迁移。
+
+- `State` 八值闭集（`active` / `watch` / `reduced` / `suspended` / `revalidating` / `reactivated` /
+  `retired` / `superseded`）+ `IsValid` / `IsTerminal`（后两者为终态）。
+- 边表**逐条冻结** §8.3 的 18 条：主链六级 + `revalidating` 的三个出口 + `watch` / `reduced` 回在役 +
+  `active` / `watch` / `reduced` / `suspended` 的人工裁决退役 / 取代。`AllowedTransitions`（升序、
+  返回拷贝、无出边返回空切片）与 `IsAllowedTransition`；跳级（`suspended → active`）、跨级、同态自环、
+  终态出边一律拒。
+- `Transition`（12 字段）+ `Validate` / `ComputeHash`：`transition_id` 32 hex、`definition_hash` 64 hex、
+  只允许 §8.3 的边、`reason` / `actor` / `approver` 非空且 `approver` 不得以 `agent:` 开头、
+  `evidence_refs` ≥1 且每条 `scheme://` 可寻址并不得重复、`to` 为 `retired` / `superseded` 时
+  `freeze_id` 必填（非空时 32 hex）、`rollback_to` 非空时必须是合法**非终态**、`decided_at` UTC 秒级 `Z`、
+  `transition_hash` 不入自身 canonical 且必须等于复算值。域标签 `tellurion.lifecycle.transition/v1`。
+- `Trigger`（8 字段）+ `Validate` / `ComputeHash`：`trigger_id` 32 hex、`definition_hash` 64 hex、
+  `kind` 八类闭集（`snapshot_changed` / `label_changed` / `definition_changed` /
+  `execution_semantics_changed` / `drift_detected` / `cost_capacity_invalid` / `dependency_upgraded` /
+  `dormant_restart`）、`state` 三值（`fired` / `not_fired` / `unavailable`）、`source_ref` 必须
+  `scheme://` 且 scheme 与之后均非空、`observed_at` UTC 秒级 `Z`、`state=unavailable` 时 `reason` 必填
+  （读不到不得当 `not_fired`）。**形状上没有 `to`**：带 `to` 的报文被未知字段门拒（设计 §4.3 规则 6）。
+  域标签 `tellurion.lifecycle.trigger/v1`。
+- 词表类型：`TriggerKind`（8 值）+ `TriggerStatus`（3 值），各带 `IsValid`。
+- `ParseTransition` / `ParseTrigger` + `ErrUnknownField` / `ErrInvalidPayload`（`lifecycle:` 前缀）：
+  `DisallowUnknownFields` + 尾部检查 + `Validate`。
+
+### 兼容性
+
+**无破坏性变更（MINOR）**：纯新增包，既有 925 个导出符号的名字 / 签名 / 字段 / 语义零改动，
+`docs/api-surface.txt` **+38 行、既有行零改动**（914 → 952 行指纹）。
+
+### 基线 / 文档
+
+- `docs/api-surface.txt`：`check_surface_freeze -update` 重生成（24 个库包 / 952 行指纹）。
+- `docs/API.md`：新增 `lifecycle/` 包节（§4 登记区）+ `verified-by` 记本单。
+
+### 分层声明（设计只给形状，边界写死）
+
+1. **`rollback_to` 的历史性校验不在本包**：设计 §4.3 规则 5 的「必须是该定义历史上出现过的状态」需要读
+   迁移账，归 strategy T12；本包只判「合法且非终态」。
+2. **`superseded` 的后继定义引用不加字段**：v1 用 `evidence_refs` 里的 `strategy-definition://` 坐标携带，
+   `freeze_id` 是**新定义**的冻结点（与 `frozen.ComputeFreezeID` 同口径的 32 位小写 hex）。
+3. **当前态不物化**：`from` 是否等于该定义当前态由 strategy 从最新迁移行派生（设计 §4.3 规则 2 / §7）。
+
+### 测试
+
+- golden 向量：`transition_hash` / `trigger_hash` 的期望 hex 由**手写 canonical 串**经
+  `sha256(tag + "\n" + 串)` 独立复算后写死（不调用被测函数生成）。
+- 边表全量：8×8 = 64 个组合逐一与手抄的 18 条边对拍；另点名 15 条跳级 / 自环 / 终态出边。
+- 指纹敏感性：逐字段改动都换 hash；`evidence_refs` 顺序颠倒、报文缩进 / 键序重排都不换 hash。
+- 负例覆盖：身份位数与大小写、未知状态、跳级、自环、终态出边、缺 reason / actor / approver、
+  agent 批准、证据为空 / 不可寻址 / 缺 scheme / scheme 之后为空 / scheme 非法 / 重复、
+  退役与取代缺 `freeze_id`、`freeze_id` 位数、`rollback_to` 终态或非法、时刻带偏移或小数秒、
+  `transition_hash` / `trigger_hash` 缺失或漂移、未知 kind、未知 state、`unavailable` 缺 reason、
+  严格解码未知字段 / 尾随内容 / 类型错 / 非对象 / 空报文、`Trigger` 带 `to`。
+
 ## [v0.30.0] - 2026-12-08
 
 ### 新增（纯加法，导出面 899 → 925，+26）：`monitor/` 五维「实际 vs 预期」纯形状（V3 M3 T7）

@@ -642,6 +642,44 @@ frozen/Champion struct{FreezeID string; DefinitionHash string; ArtifactHash stri
 frozen/Champion.ComputeSetHash() (string, error)
 frozen/Champion.Validate() error
 frozen/ComputeFreezeID(string, string, string) (string, error)
+lifecycle/AllowedTransitions(State) []State
+lifecycle/ErrInvalidPayload = errors.New("lifecycle: 报文不合形状")
+lifecycle/ErrUnknownField = errors.New("lifecycle: 未知字段")
+lifecycle/IsAllowedTransition(State, State) bool
+lifecycle/ParseTransition([]byte) (Transition, error)
+lifecycle/ParseTrigger([]byte) (Trigger, error)
+lifecycle/State string
+lifecycle/State.IsTerminal() bool
+lifecycle/State.IsValid() bool
+lifecycle/StateActive State
+lifecycle/StateReactivated State
+lifecycle/StateReduced State
+lifecycle/StateRetired State
+lifecycle/StateRevalidating State
+lifecycle/StateSuperseded State
+lifecycle/StateSuspended State
+lifecycle/StateWatch State
+lifecycle/Transition struct{TransitionID string; DefinitionHash string; From State; To State; Reason string; EvidenceRefs []string; Actor string; Approver string; RollbackTo string; FreezeID string; DecidedAt string; TransitionHash string}
+lifecycle/Transition.ComputeHash() (string, error)
+lifecycle/Transition.Validate() error
+lifecycle/Trigger struct{TriggerID string; DefinitionHash string; Kind TriggerKind; State TriggerStatus; SourceRef string; ObservedAt string; Reason string; TriggerHash string}
+lifecycle/Trigger.ComputeHash() (string, error)
+lifecycle/Trigger.Validate() error
+lifecycle/TriggerCostCapacityInvalid TriggerKind
+lifecycle/TriggerDefinitionChanged TriggerKind
+lifecycle/TriggerDependencyUpgraded TriggerKind
+lifecycle/TriggerDormantRestart TriggerKind
+lifecycle/TriggerDriftDetected TriggerKind
+lifecycle/TriggerExecutionSemanticsChanged TriggerKind
+lifecycle/TriggerFired TriggerStatus
+lifecycle/TriggerKind string
+lifecycle/TriggerKind.IsValid() bool
+lifecycle/TriggerLabelChanged TriggerKind
+lifecycle/TriggerNotFired TriggerStatus
+lifecycle/TriggerSnapshotChanged TriggerKind
+lifecycle/TriggerStatus string
+lifecycle/TriggerStatus.IsValid() bool
+lifecycle/TriggerUnavailable TriggerStatus
 monitor/ActualVsExpected struct{SnapshotID string; DefinitionHash string; DualRunID string; PeriodStart string; PeriodEnd string; Dimensions []Dimension; Coverage Coverage; Unresolved []string; ContentHash string}
 monitor/ActualVsExpected.ComputeContentHash() (string, error)
 monitor/ActualVsExpected.ComputeSnapshotID() (string, error)

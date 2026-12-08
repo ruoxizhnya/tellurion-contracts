@@ -40,7 +40,7 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
 - **⑥ 边界**：只做 `tellurion-contracts/monitor`；core 计算与 analytics 报告各自单。
 - **收口（2026-12-08，`v0.30.0`）**：`monitor/` 2 源文件 + 2 测试文件落地；导出面 899 → 925（+26），`api-surface.txt` 既有行零改动；golden 由手写 canonical 串独立复算后写死；`conformance` 登记三个 wire 根；破坏验证 2 条在隔离 worktree 真做真还原。实施选择（`absent`/`unavailable` 必须空 metrics、`delta` 自洽、`ToleranceStatus` 三值由本包定义、维度名复用 `dualrun.Dimension` 词表）已写入 `docs/API.md` 包节。下游消费：core T8 / analytics T9 / orchestration T10 各自单。
 
-##### `CT-V3-M3-LIFECYCLE-SHAPES` ｜ 退役八态 + 边表 + Transition / Trigger 纯形状 [P1] ⬜
+##### `CT-V3-M3-LIFECYCLE-SHAPES` ｜ 退役八态 + 边表 + Transition / Trigger 纯形状 [P1] ✅ 2026-12-08（`v0.31.0`）
 
 - **① 目标**：新增 `lifecycle/` 包：8 态 + 合法边表 + `Transition` + `Trigger` + 八类触发词表 + `Validate` + canonical（设计 §4.3、§8.3）。
 - **② 上下文**：退役账归 strategy（D-6），本仓只冻结形状与边表；触发只产事件不迁移；域标签 `tellurion.lifecycle.transition/v1`、`tellurion.lifecycle.trigger/v1`（设计 §5）。
@@ -48,6 +48,20 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
 - **④ 约束与非目标**：不持状态、不写库、不自动迁移；不定义状态求值算法（当前态由 strategy 从最新迁移行派生）。
 - **⑤ 验收**：build / vet / gofmt / test 全绿；golden；破坏验证 3 条（跳级放行 / 缺 reason 放行 / 触发带 `to` 放行）。
 - **⑥ 边界**：只做 `tellurion-contracts/lifecycle`；strategy 生命周期账与 orchestration 再验证评估器各自单。
+- **收口（2026-12-08，`v0.31.0`）**：`lifecycle/` 4 源文件（`lifecycle.go` / `transition.go` / `trigger.go` / `wire.go`）+
+  4 测试文件落地；导出面 925 → 963（+38），`api-surface.txt` **+38 行、既有行零改动**（914 → 952 行指纹）；
+  两条 golden 由**手写 canonical 串**独立复算后写死（`transition` = `1f713969…`、`trigger` = `dac895e8…`）；
+  边表用「代码 18 条 ↔ 手抄 18 条」双向对拍 + 8×8 = 64 个组合穷举。
+  验收：`go build ./...` / `go vet ./...` / `gofmt -l .`（空）/ `go test ./... -count=1 -p 1` 全绿，
+  四道仓内护栏（`check_api_surface` / `check_surface_freeze` / `check_contract_shape` / `check_release_matrix`）全 0。
+  破坏验证 3 条在**隔离 worktree** 真做真还原（跳级放行 / 缺 reason 放行 / 触发带 `to` 放行），各贴红后复绿。
+- **两条分层澄清（本单落笔，后续与设计冲突以本条为准直到设计升版）**：
+  1. **`rollback_to` 的历史性校验不在契约层**：设计 §4.3 规则 5 要求「必须是该定义历史上出现过的状态」，
+     需要读迁移账（本包零状态）。本包只判「合法且**非终态**」；历史性（以及「回退本身也要走合法边」）
+     归 strategy T12 在落账时校验 —— 契约层判不了，硬判等于伪造一份历史副本。
+  2. **`superseded` 的后继定义引用 v1 不加字段**：用 `evidence_refs` 里的 `strategy-definition://<坐标>`
+     携带后继定义；`freeze_id` 是**新定义**的冻结点（与 `frozen.ComputeFreezeID` 同口径的 32 位小写 hex），
+     不是旧链的。若将来要结构化的 `successor_definition_hash` 字段，是一次显式 MINOR + 设计升版，不在本单夹带。
 
 #### ✅ CONTRACTS-V3-M0-RESEARCH ｜ V3 M0-01 研究协议四对象下沉（2026-12-06，`v0.25.0`）
 
