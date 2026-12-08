@@ -680,6 +680,51 @@ lifecycle/TriggerSnapshotChanged TriggerKind
 lifecycle/TriggerStatus string
 lifecycle/TriggerStatus.IsValid() bool
 lifecycle/TriggerUnavailable TriggerStatus
+model/CalibrationMethod string
+model/CalibrationMethod.Valid() bool
+model/CalibrationMethodIsotonic CalibrationMethod
+model/CalibrationMethodNone CalibrationMethod
+model/CalibrationMethodPlatt CalibrationMethod
+model/CalibrationRecord struct{CalibrationID string; ArtifactHash string; Method CalibrationMethod; Params Extension; CalibrationHash string}
+model/CalibrationRecord.ComputeCalibrationHash() (string, error)
+model/CalibrationRecord.Validate() error
+model/ErrInvalidPayload = errors.New("model: 报文不合形状")
+model/ErrUnknownField = errors.New("model: 未知字段")
+model/Extension map[string]string
+model/FallbackBaseline = "baseline"
+model/FallbackLastKnownGoodPrefix = "last_known_good:"
+model/FallbackPolicy struct{PolicyID string; OnUnavailable string; OnDrift string; OnRetrainFail string; ContentHash string}
+model/FallbackPolicy.ComputeContentHash() (string, error)
+model/FallbackPolicy.Validate() error
+model/FallbackReject = "reject"
+model/Family string
+model/Family.Valid() bool
+model/FamilyDL Family
+model/FamilyDistilled Family
+model/FamilyGBDT Family
+model/FamilyGenerativeFeature Family
+model/FamilyRouter Family
+model/ModelArtifactRef struct{ArtifactID string; DefinitionHash string; ArtifactHash string; ModelFamily Family; CodeRef string; WeightsRef string; Format string; TrainDataRef string; TrainedAt string; Extension Extension}
+model/ModelArtifactRef.ComputeArtifactHash() (string, error)
+model/ModelArtifactRef.Validate() error
+model/ModelEvaluation struct{EvalID string; ArtifactHash string; BaselineRef string; ProtocolRef string; OOSMetrics []OOSMetric; NetOfCostIncrement *float64; Verdict Verdict; Reason string; ContentHash string}
+model/ModelEvaluation.ComputeContentHash() (string, error)
+model/ModelEvaluation.Validate() error
+model/OOSMetric struct{Name string; Value float64}
+model/ParseCalibrationRecord([]byte) (CalibrationRecord, error)
+model/ParseFallbackPolicy([]byte) (FallbackPolicy, error)
+model/ParseModelArtifactRef([]byte) (ModelArtifactRef, error)
+model/ParseModelEvaluation([]byte) (ModelEvaluation, error)
+model/ParseServingConfig([]byte) (ServingConfig, error)
+model/ServingConfig struct{ServingID string; ArtifactHash string; CalibrationID string; FallbackPolicyRef string; DeterminismSeed int64}
+model/ServingConfig.ComputeServingID() (string, error)
+model/ServingConfig.Validate() error
+model/Verdict string
+model/Verdict.Valid() bool
+model/VerdictFailed Verdict
+model/VerdictInconclusive Verdict
+model/VerdictPassed Verdict
+model/VerdictUnavailable Verdict
 monitor/ActualVsExpected struct{SnapshotID string; DefinitionHash string; DualRunID string; PeriodStart string; PeriodEnd string; Dimensions []Dimension; Coverage Coverage; Unresolved []string; ContentHash string}
 monitor/ActualVsExpected.ComputeContentHash() (string, error)
 monitor/ActualVsExpected.ComputeSnapshotID() (string, error)

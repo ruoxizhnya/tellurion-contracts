@@ -37,6 +37,7 @@ import (
 	"github.com/ruoxizhnya/tellurion-contracts/evidence"
 	"github.com/ruoxizhnya/tellurion-contracts/forwardpaper"
 	"github.com/ruoxizhnya/tellurion-contracts/frozen"
+	"github.com/ruoxizhnya/tellurion-contracts/model"
 	"github.com/ruoxizhnya/tellurion-contracts/monitor"
 	"github.com/ruoxizhnya/tellurion-contracts/promotion"
 	"github.com/ruoxizhnya/tellurion-contracts/research"
@@ -177,6 +178,16 @@ func wireRoots() []reflect.Type {
 		reflect.TypeOf(monitor.ActualVsExpected{}),
 		reflect.TypeOf(monitor.Dimension{}),
 		reflect.TypeOf(monitor.MetricPair{}),
+
+		// model：可选模型 / challenger 的五个纯形状（V3 M4 T1）。
+		// 制品 / 校准 / 服务配置归 strategy 存储，评估结论走 orchestration 的
+		// `run.run_evidence`（新 kind `model_evaluation`）；五个都是跨仓 wire 面，
+		// 闭包带出 OOSMetric（其 `value` 在 wire_presence 登记为必填数值）。
+		reflect.TypeOf(model.ModelArtifactRef{}),
+		reflect.TypeOf(model.CalibrationRecord{}),
+		reflect.TypeOf(model.ServingConfig{}),
+		reflect.TypeOf(model.ModelEvaluation{}),
+		reflect.TypeOf(model.FallbackPolicy{}),
 
 		// research：V3 M0 研究协议（2026-12-06，`v0.25.0`）。
 		// 四对象 + refs/context 都是跨仓 wire 面（orchestration / data / analytics / agent），
@@ -381,6 +392,7 @@ var libraryPackages = []struct{ dir, importPath string }{
 	{"../evidence", modulePath + "/evidence"},
 	{"../dualrun", modulePath + "/dualrun"},
 	{"../monitor", modulePath + "/monitor"},
+	{"../model", modulePath + "/model"},
 	{"../promotion", modulePath + "/promotion"},
 	{"../review", modulePath + "/review"},
 	{"../forwardpaper", modulePath + "/forwardpaper"},

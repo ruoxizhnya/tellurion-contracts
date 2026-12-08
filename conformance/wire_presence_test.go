@@ -181,6 +181,15 @@ var requiredScalarFields = map[string]scalarRule{
 		reason: "超差条目的三个数值必填（V3 M3 T1a）：条目只因「能量化」而存在，`actual` / `expected` / `delta` 在条目出现时必然有值（`delta` 为 0 由生产方负责解释，本包只判可编码）",
 		fields: []string{"Actual", "Expected", "Delta"},
 	},
+
+	"model.ServingConfig": {
+		reason: "推理确定性 seed 必填（V3 M4 T1）：`determinism_seed` 无 seed 不得上线，0 是合法的显式 seed（不是「未填」的同义词）",
+		fields: []string{"DeterminismSeed"},
+	},
+	"model.OOSMetric": {
+		reason: "OOS 指标点只在存在时出现（V3 M4 T1）：`value` 必然有值；缺输入应整条 absent（评估 `unavailable` 时 `oos_metrics` 必须为空），不用 0 顶替",
+		fields: []string{"Value"},
+	},
 }
 
 // 历史：AD-1…AD-11 于 2026-12-01 由主任逐条裁决，原 `pendingScalarFields`（「已知待裁决」第三档）

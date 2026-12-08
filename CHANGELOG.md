@@ -9,6 +9,45 @@
 
 （暂无）
 
+## [v0.32.0] - 2026-12-08
+
+### 新增（纯加法，导出面 963 → 1008，+45）：`model/` 可选模型与 challenger 纯形状（V3 M4 T1）
+
+设计真相：`tellurion-docs:docs/design/v3-0-m4-implementation-design.md` §5（字段级契约）、
+§6（身份与 canonical 域标签）、§8（生命周期复用 / 评估结论）、D-2 / D-5 / D-7 与
+`CT-V3-M4-MODEL-SHAPES`。本包只做**纯形状 + `Validate` + canonical/hash + 严格解码**：
+不做训练、不做推理、不做评估、不做回退执行，不持状态、不读库、不读时钟。
+
+- 五个形状：
+  - `ModelArtifactRef`（`artifact_id` 32 hex / `definition_hash` 64 hex / `artifact_hash` 派生 64 hex /
+    `model_family` / `code_ref` / `weights_ref` / `format` / `train_data_ref` / `trained_at` / `extension`）
+    + `Validate` / `ComputeArtifactHash`；
+  - `CalibrationRecord`（`calibration_id` / `artifact_hash` / `method` / `params` / `calibration_hash` 派生）
+    + `Validate` / `ComputeCalibrationHash`；
+  - `ServingConfig`（`serving_id` 派生 / `artifact_hash` / `calibration_id` / `fallback_policy_ref` /
+    `determinism_seed`）+ `Validate` / `ComputeServingID`；
+  - `ModelEvaluation`（`eval_id` / `artifact_hash` / `baseline_ref` / `protocol_ref` / `oos_metrics` /
+    `net_of_cost_increment` / `verdict` / `reason` / `content_hash` 派生）+ `Validate` / `ComputeContentHash`；
+  - `FallbackPolicy`（`policy_id` / 三个 `on_*` / `content_hash` 派生）+ `Validate` / `ComputeContentHash`。
+- 四个词表：`Family`（5 值）/ `CalibrationMethod`（3 值）/ `Verdict`（4 值）/ 回退动作三选一
+  （`baseline` / `reject` / `last_known_good:<64hex>`）；`Extension`（`map[string]string`，键 `[a-z0-9_]`）。
+- 五条域标签（逐字节冻结，owner 见设计 §6）：`tellurion.model.artifact/v1`、
+  `tellurion.model.calibration/v1`、`tellurion.model.serving/v1`、
+  `tellurion.model.evaluation/v1`、`tellurion.model.fallback/v1`。canonical 字段序 = 声明序
+  （每个对象都排除自己的派生字段）；`extension` / `params` 按键名、`oos_metrics` 按 name 排副本升序。
+- `ParseModelArtifactRef` / `ParseCalibrationRecord` / `ParseServingConfig` /
+  `ParseModelEvaluation` / `ParseFallbackPolicy` + `ErrUnknownField` / `ErrInvalidPayload`（`model:` 前缀）：
+  `DisallowUnknownFields` + 尾部检查 + `Validate`（含派生身份复算）。
+- fail-closed 判据：`format` 不得含 `plugin`；`unavailable` 不带任何数值 / OOS 指标且必须写 `reason`；
+  `passed` 必带扣费后增量与非空 OOS 指标；`inconclusive` 必带 `reason`（不得折成 failed / absent）；
+  `fallback_policy_ref` 必须是 `model-fallback://<32hex>/<64hex>`；`last_known_good` 必须带 64 位版本锚。
+- `conformance`：五个结构体登记为 wire 根（闭包带出 `OOSMetric`），`model/` 进全仓 AST 审计清单；
+  `model.ServingConfig.DeterminismSeed` / `model.OOSMetric.Value` 登记为必填数值。
+- `docs/API.md`：新增 `model/` 包节（§4 登记区），`verified-by` 记本单；
+  `docs/api-surface.txt` 重生成（963 → 1008 符号 / 997 行指纹）。
+
+**不做**：训练 / 校准拟合 / 推理 / 评估 / 回退执行 / 状态机执行（归 strategy / orchestration / analytics / core）。
+
 ## [v0.31.0] - 2026-12-08
 
 ### 新增（纯加法，导出面 925 → 963，+38）：`lifecycle/` 退役生命周期纯形状（V3 M3 T11）

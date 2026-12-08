@@ -63,8 +63,31 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
      携带后继定义；`freeze_id` 是**新定义**的冻结点（与 `frozen.ComputeFreezeID` 同口径的 32 位小写 hex），
      不是旧链的。若将来要结构化的 `successor_definition_hash` 字段，是一次显式 MINOR + 设计升版，不在本单夹带。
 
-#### ✅ CONTRACTS-V3-M0-RESEARCH ｜ V3 M0-01 研究协议四对象下沉（2026-12-06，`v0.25.0`）
+#### 2026-12-08 V3.0 M4 契约增量（单，已授权施工）
 
+> 来源：`tellurion-docs:docs/design/v3-0-m4-implementation-design.md` §5（字段级契约）、§6（身份与 canonical）、D-2 / D-5 / D-7；用户 2026-12-08 授权 M4（D-1~D-8 已批准）。本单只加纯形状 + `Validate` + canonical，不持状态、不写 DB、不改 M2/M3 既有 golden。
+
+##### `CT-V3-M4-MODEL-SHAPES` ｜ 模型 / 校准 / 服务 / 评估 / 回退五形状纯形状 [P1] ✅ 2026-12-08（`v0.32.0`）
+
+- **① 目标**：新增 `model/` 包，冻结可选模型与 challenger 的五个纯形状 + `Validate` + canonical/hash，供 strategy / orchestration / analytics / core 共用（设计 §5）。
+- **② 上下文**：M3 已发 `v0.31.0`；canonical 复用 `canonical/` 既有原语（不新写第二套）；五条域标签：`tellurion.model.artifact/v1`、`tellurion.model.calibration/v1`、`tellurion.model.serving/v1`、`tellurion.model.evaluation/v1`、`tellurion.model.fallback/v1`（设计 §6）。
+- **③ 要求**：① `ModelArtifactRef` 绑 `definition_hash` + `artifact_hash`（派生、不与定义身份混同），`model_family` 五值闭集、`format` 拒 `plugin`、三坐标 `scheme://`；② `CalibrationRecord` 方法三值闭集、`params` 确定性、`calibration_hash` 不含自身；③ `ServingConfig` 必填 `determinism_seed`、`fallback_policy_ref` 必须指向 `policy_id + hash`；④ `ModelEvaluation` 的 `baseline_ref` / `protocol_ref` 必填（无预注册协议不得评估），`passed` 必带扣费后增量与非空 OOS 指标、`unavailable` 不带任何数值、`inconclusive` 必带 reason、`failed` 与 `passed` 分离；⑤ `FallbackPolicy` 三个 `on_*` 均落 `baseline` / `reject` / `last_known_good:<64hex>`，空值拒（禁止静默保持当前输出）。
+- **④ 约束与非目标**：不训练 / 不推理 / 不评估 / 不回退执行；不持状态、不写库、不读时钟；不扩 EvidenceBundle v1 的 7 类；不建第二套 canonical；不预造族内字段（留在 `extension`）；未知枚举 / 未知字段 / 未知族一律拒。
+- **⑤ 验收**：`go build ./...`、`go vet ./...`、`gofmt -l .`（空）、`go test ./... -count=1 -p 1` 全绿；五条 golden 由本包实算后写死；四道仓内护栏（`check_api_surface` / `check_surface_freeze` / `check_contract_shape` / `check_release_matrix`）全 0；破坏验证 3 条（改字节不换 hash / 未知族类放行 / `unavailable` 带数值放行）在隔离 worktree 真做真还原。
+- **⑥ 边界**：只做 `tellurion-contracts/model`；strategy 存储（T2）/ orchestration 预注册与证据（T3）/ core 基线与推理宿主（T4）/ analytics 报告（T5）各自单，本仓不改消费者 pin。
+- **收口（2026-12-08，`v0.32.0`）**：`model/` 4 源文件（`model.go` / `shapes.go` / `validate.go` / `canonical.go` / `wire.go`）+ 3 测试文件落地；
+  导出面 963 → 1008（+45），`api-surface.txt` **+45 行、既有行零改动**（952 → 997 行指纹）；
+  五条 golden（artifact `a873ef54…`、calibration `bcfd4f32…`、serving `7f0da66c…`、evaluation `702d2fb8…`、fallback `fabc59df…`）由本包实算后写死；
+  `conformance` 登记五个 wire 根（闭包带出 `OOSMetric`）+ 审计包 + 两处必填数值（`model.ServingConfig.DeterminismSeed` / `model.OOSMetric.Value`）。
+  验收：`go build ./...` / `go vet ./...` / `gofmt -l .`（空）/ `go test ./... -count=1 -p 1` 全绿，四道仓内护栏全 0。
+  破坏验证 3 条在**隔离 worktree** 真做真还原（改字节不换 hash 放行 / 未知族类放行 / `unavailable` 带数值放行），各 `exit=1` 后复绿。
+- **实施选择（本单落笔，后续与设计冲突以本条为准直到设计升版）**：
+  1. **派生身份口径**：五条 `Compute*` 均按设计 §6「排除自引用字段」实现 —— `artifact_hash` / `calibration_hash` / `serving_id` / 两个 `content_hash` 都**不进自身 canonical**，由 body 派生；`Validate` 复算比对。
+  2. **族内扩展用字符串键值**：`extension` / `params` 定为 `map[string]string`（键 `[a-z0-9_]`），复杂族内参数由族代码 JSON 编码成字符串 —— 保证 canonical 确定性、不随结构体猜字节。
+  3. **回退动作编码**：`on_*` 为字符串，`last_known_good` 的版本锚以 `last_known_good:<64hex>` 前缀携带（设计 §5.5 未给独立字段，本单不擅自加列）；空值拒以保证「默认基线」只有一种编码。
+  4. **`passed` 收紧**：除设计要求的扣费后增量外，本单额外要求 `passed` 带非空 `oos_metrics` 与非空 `reason`（「相对简单基线有预注册 OOS」在形状层的机械表达）；`failed` 不强制 reason。
+
+#### ✅ CONTRACTS-V3-M0-RESEARCH ｜ V3 M0-01 研究协议四对象下沉（2026-12-06，`v0.25.0`）
 > 已收口：新增 `research/` 包（76 符号，导出面 630 → 706），落 `ResearchSpec` /
 > `UniverseSpec` / `LabelSpec` / `ResearchProtocol` + `ProtocolRef` / `ResearchContext`
 > + `Scalar` / `WFAPlan` + 冻结词表 + 严格 `Validate` / `Parse*` + 五条版本化域标签
