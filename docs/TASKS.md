@@ -30,7 +30,7 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
 - **⑥ 边界**：只做 `tellurion-contracts/dualrun`；orchestration / core / analytics 的消费接线各自单，本仓不改消费者 pin。
 - **收口（2026-12-08，`v0.29.0`）**：`dualrun/` 6 源文件 + 5 测试文件落地；导出面 848 → 899（+51），`api-surface.txt` 既有行零改动；四条 golden 由独立手写 canonical 串复算后写死；破坏验证 3 条在隔离 worktree 真做真还原。与设计的三处实施选择（`equity *float64`、集合排副本、`inconclusive/unavailable` 均强制 reason + `from != to`）已写入 `docs/API.md` 包节。下游消费接线：orchestration T2 / core T3 / analytics T4 各自单。
 
-##### `CT-V3-M3-MONITOR-SHAPES` ｜ 五维实际 vs 预期纯形状 [P1] ⬜
+##### `CT-V3-M3-MONITOR-SHAPES` ｜ 五维实际 vs 预期纯形状 [P1] ✅ 2026-12-08（`v0.30.0`）
 
 - **① 目标**：新增 `monitor/` 包：`ActualVsExpected` / `Dimension` / `MetricPair`，恰好五维（设计 §4.2）。
 - **② 上下文**：指标计算归 core（ADR-048），本仓只冻结跨仓形状；三态 `present/absent/unavailable` 与 M2 bundle 同口径；域标签 `tellurion.monitor.actual_expected/v1` 与 `…actual_expected_id/v1`（设计 §5）。
@@ -38,6 +38,7 @@ verified-by: 2026-12-06 `CONTRACTS-V3-M0-RESEARCH`（V3 M0-01：新增 `research
 - **④ 约束与非目标**：不算指标、不写库、不改 EvidenceBundle v1；不新增第二套三态。
 - **⑤ 验收**：build / vet / gofmt / test 全绿；golden；破坏验证 2 条（缺维补 0 / `unavailable` 降 `absent`）。
 - **⑥ 边界**：只做 `tellurion-contracts/monitor`；core 计算与 analytics 报告各自单。
+- **收口（2026-12-08，`v0.30.0`）**：`monitor/` 2 源文件 + 2 测试文件落地；导出面 899 → 925（+26），`api-surface.txt` 既有行零改动；golden 由手写 canonical 串独立复算后写死；`conformance` 登记三个 wire 根；破坏验证 2 条在隔离 worktree 真做真还原。实施选择（`absent`/`unavailable` 必须空 metrics、`delta` 自洽、`ToleranceStatus` 三值由本包定义、维度名复用 `dualrun.Dimension` 词表）已写入 `docs/API.md` 包节。下游消费：core T8 / analytics T9 / orchestration T10 各自单。
 
 ##### `CT-V3-M3-LIFECYCLE-SHAPES` ｜ 退役八态 + 边表 + Transition / Trigger 纯形状 [P1] ⬜
 

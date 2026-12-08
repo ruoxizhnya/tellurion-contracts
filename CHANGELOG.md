@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无）
+
+## [v0.30.0] - 2026-12-08
+
 ### 新增（纯加法，导出面 899 → 925，+26）：`monitor/` 五维「实际 vs 预期」纯形状（V3 M3 T7）
 
 设计真相：`tellurion-docs:docs/design/v3-0-m3-implementation-design.md` §4.2（字段级契约）、
